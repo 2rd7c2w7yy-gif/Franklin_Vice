@@ -5,6 +5,7 @@ const Game = {
   vh: 0,
   keys: {},
   mouse: { x: 0, y: 0, px: 0, py: 0, down: false },
+  tilt: { x: 0, y: 0, beta: 0, gamma: 0, t: -1e9, ok: false, active: false },
   orbiting: false,
   state: 'title',
   paused: false,
@@ -40,6 +41,23 @@ const Game = {
     window.addEventListener('keyup', (e) => this.onKey(e, false));
     window.addEventListener('blur', () => { this.keys = {}; this.mouse.down = false; this.orbiting = false; });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('deviceorientation', (e) => {
+      if (e.beta == null && e.gamma == null) return;
+      this.tilt.beta = e.beta || 0;
+      this.tilt.gamma = e.gamma || 0;
+      this.tilt.t = performance.now();
+      this.tilt.ok = true;
+    });
+    window.addEventListener('touchstart', () => {
+      if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+        try {
+          DeviceOrientationEvent.requestPermission().then(r => {
+            this.tilt.ok = (r === 'granted');
+            if (this.state !== 'title') this.toast(r === 'granted' ? '📱 Neigungssteuerung aktiv' : 'Neigungssteuerung nicht erlaubt — bitte in den iOS-Einstellungen freigeben');
+          }).catch(() => {});
+        } catch (e) {}
+      } else this.tilt.ok = true;
+    }, { once: true });
     window.addEventListener('mousemove', (e) => {
       if (this.orbiting) {
         Render3D.camYaw = (Render3D.camYaw || 0) - (e.clientX - this.mouse.px) * 0.006;
@@ -133,6 +151,7 @@ const Game = {
       last = t;
       try {
         this.pollPad(dt);
+        this.pollTilt(dt);
         if (this.state === 'play' && !this.paused) this.update(dt);
         this.render();
       } catch (err) {
@@ -297,6 +316,25 @@ const Game = {
     if (!this.mission && dist(p.x, p.y, this.marker.x, this.marker.y) < 40) this.startMission(this.marker.type);
   },
 
+  pollTilt(dt) {
+    const T = this.tilt;
+    T.active = !!(T.ok && (performance.now() - T.t < 700));
+    if (!T.active) return;
+    const nx = clamp((T.gamma || 0) / 35, -1, 1);
+    const ny = clamp(((T.beta || 0) - 45) / 30, -1, 1);
+    T.x = nx; T.y = ny;
+    if (!this._tiltOn) this._tiltOn = {};
+    const set = (k, on) => {
+      if (on) this.keys[k] = true;
+      else if (this._tiltOn[k]) this.keys[k] = false;
+      this._tiltOn[k] = on;
+    };
+    set('KeyW', ny > 0.22);
+    set('KeyS', ny < -0.22);
+    set('KeyA', nx < -0.22);
+    set('KeyD', nx > 0.22);
+  },
+
   pollPad(dt) {
     if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
     let gp = null;
@@ -355,7 +393,10 @@ const Game = {
     if (this.keys.KeyS || this.keys.ArrowDown) y += 1;
     if (this.keys.KeyA || this.keys.ArrowLeft) x -= 1;
     if (this.keys.KeyD || this.keys.ArrowRight) x += 1;
-    if (x !== 0 && y !== 0) { x *= 0.7071; y *= 0.7071; }
+    const T = this.tilt;
+    if (T.active) { x += T.x; y -= T.y; }
+    const l = Math.hypot(x, y);
+    if (l > 1) { x /= l; y /= l; }
     return { x, y };
   },
 
@@ -1363,6 +1404,21 @@ const Game = {
         : '3D: ↑/↓(W/S) = vorwärts/rückwärts · ←/→(A/D) = Figur drehen in 10°-Schritten · im Auto lenken ←/→ · Maus = zielen · F/Klick = schießen · E = Auto/Mission · Leertaste = Handbremse · 2 = 2D · P = Pause · M = Ton', 16, vh - 16);
     }
 
+    if (this.tilt.active && this.state === 'play') {
+      const tx = vw - 56, ty = vh - 150;
+      g.fillStyle = 'rgba(0,0,0,0.45)';
+      g.beginPath(); g.arc(tx, ty, 30, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(tx, ty, 30, 0, 7); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.2)';
+      g.beginPath(); g.moveTo(tx - 30, ty); g.lineTo(tx + 30, ty); g.moveTo(tx, ty - 30); g.lineTo(tx, ty + 30); g.stroke();
+      g.fillStyle = '#7dff6a';
+      g.beginPath(); g.arc(tx + clamp(this.tilt.x, -1, 1) * 22, ty - clamp(this.tilt.y, -1, 1) * 22, 7, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.75)';
+      g.font = '10px Verdana, sans-serif';
+      g.textAlign = 'center';
+      g.fillText('NEIGUNG', tx, ty + 44);
+    }
     if (this.showKeys && this.state === 'play') {
       const rows = (this.mode === '2d' ? [
         ['W/S · Pfeile ↑/↓', 'Nord / Süd'],
@@ -1374,6 +1430,7 @@ const Game = {
         ['2 / 3', '2D / 3D-Modus'],
         ['V', 'Ego / Verfolger (3D)'],
         ['🎮 Pad', 'L-Stick bewegen · R-Stick Kamera · ✕=E · □=F'],
+        ['📱 Handy neigen', 'bewegen / lenken (Kippen)'],
         ['P · M · H', 'Pause · Ton · diese Box']
       ] : [
         ['W/S · Pfeile ↑/↓', 'vorwärts / rückwärts'],
@@ -1385,6 +1442,7 @@ const Game = {
         ['2 / 3', '2D / 3D-Modus'],
         ['V', 'Ego / Verfolger (3D)'],
         ['🎮 Pad', 'L-Stick bewegen · R-Stick Kamera · ✕=E · □=F'],
+        ['📱 Handy neigen', 'bewegen / lenken (Kippen)'],
         ['P · M · H', 'Pause · Ton · diese Box']
       ]);
       g.textAlign = 'left';
