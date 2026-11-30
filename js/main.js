@@ -5,7 +5,7 @@ const Game = {
   vh: 0,
   keys: {},
   mouse: { x: 0, y: 0, px: 0, py: 0, down: false },
-  tilt: { x: 0, y: 0, beta: 0, gamma: 0, t: -1e9, ok: false, active: false },
+  tilt: { x: 0, y: 0, beta: 0, gamma: 0, t: -1e9, ok: false, active: false, nb: null, ng: null },
   joy: { active: false, sx: 0, sy: 0, x: 0, y: 0 },
   orbiting: false,
   state: 'title',
@@ -38,7 +38,7 @@ const Game = {
     this.ctx = this.canvas.getContext('2d');
     this.resize();
     window.addEventListener('resize', () => { this.resize(); this.tryFullscreen(); });
-    window.addEventListener('orientationchange', () => { setTimeout(() => { this.resize(); this.tryFullscreen(); }, 250); });
+    window.addEventListener('orientationchange', () => { setTimeout(() => { this.tilt.nb = null; this.tilt.ng = null; this.resize(); this.tryFullscreen(); }, 250); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
     document.addEventListener('fullscreenchange', () => this.resize());
     document.addEventListener('webkitfullscreenchange', () => this.resize());
@@ -48,10 +48,19 @@ const Game = {
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('deviceorientation', (e) => {
       if (e.beta == null && e.gamma == null) return;
-      this.tilt.beta = e.beta || 0;
-      this.tilt.gamma = e.gamma || 0;
-      this.tilt.t = performance.now();
-      this.tilt.ok = true;
+      const T = this.tilt;
+      if (T.nb == null) { T.nb = e.beta || 0; T.ng = e.gamma || 0; }
+      T.beta = e.beta || 0;
+      T.gamma = e.gamma || 0;
+      T.t = performance.now();
+      T.ok = true;
+    });
+    window.addEventListener('deviceorientationabsolute', (e) => {
+      if (e.beta == null && e.gamma == null) return;
+      const T = this.tilt;
+      if (T.nb == null) { T.nb = e.beta || 0; T.ng = e.gamma || 0; }
+      T.beta = e.beta || 0; T.gamma = e.gamma || 0;
+      T.t = performance.now(); T.ok = true;
     });
     window.addEventListener('touchstart', () => {
       if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
@@ -368,6 +377,16 @@ const Game = {
   tapStart(x, y, isMouse) {
     try { SFX.init(); SFX.ensure(); } catch (e) {}
     this.tryFullscreen();
+    if (!this._permAsked && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+      this._permAsked = true;
+      try {
+        DeviceOrientationEvent.requestPermission().then(r => {
+          this.tilt.ok = (r === 'granted');
+          if (r === 'granted') { if (this.state !== 'title') this.toast('📱 Neigungssteuerung aktiv'); }
+          else if (this.state !== 'title') this.toast('Neigung nicht erlaubt — bitte Finger-Joystick nutzen (einfach ziehen)');
+        }).catch(() => {});
+      } catch (e) {}
+    }
     const mb = this.modeBtn, eb = this.editorBtn, fb = this.fsBtn;
     if (fb && x >= fb.x && x <= fb.x + fb.w && y >= fb.y && y <= fb.y + fb.h) {
       try {
@@ -397,8 +416,8 @@ const Game = {
     const T = this.tilt;
     T.active = !!(T.ok && (performance.now() - T.t < 700));
     if (!T.active) return { x: 0, y: 0, active: false };
-    const nx = clamp((T.gamma || 0) / 35, -1, 1);
-    const ny = clamp(((T.beta || 0) - 45) / 30, -1, 1);
+    const nx = clamp(((T.gamma || 0) - (T.ng || 0)) / 30, -1, 1);
+    const ny = clamp(((T.beta || 0) - (T.nb != null ? T.nb : 45)) / 30, -1, 1);
     T.x = nx; T.y = ny;
     return { x: nx, y: ny, active: true };
   },

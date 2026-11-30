@@ -656,7 +656,7 @@ const Render3D = {
     this.playerMesh.visible = !p.inCar && !this.firstPerson;
     this.playerMesh.position.set(p.x, 0, p.y);
     this.playerMesh.rotation.y = -p.angle;
-    this.marker.visible = true;
+    this.marker.visible = !this.firstPerson;
     this.marker.position.set(pe.x, (p.inCar ? 34 : 26) + Math.sin(t * 4) * 3, pe.y);
     this.marker.rotation.y = t * 2;
     let bi = 0;
