@@ -6,6 +6,7 @@ const Game = {
   keys: {},
   mouse: { x: 0, y: 0, px: 0, py: 0, down: false },
   tilt: { x: 0, y: 0, beta: 0, gamma: 0, t: -1e9, ok: false, active: false },
+  joy: { active: false, sx: 0, sy: 0, x: 0, y: 0 },
   orbiting: false,
   state: 'title',
   paused: false,
@@ -39,6 +40,8 @@ const Game = {
     window.addEventListener('resize', () => { this.resize(); this.tryFullscreen(); });
     window.addEventListener('orientationchange', () => { setTimeout(() => { this.resize(); this.tryFullscreen(); }, 250); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
+    document.addEventListener('fullscreenchange', () => this.resize());
+    document.addEventListener('webkitfullscreenchange', () => this.resize());
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
     window.addEventListener('blur', () => { this.keys = {}; this.mouse.down = false; this.orbiting = false; });
@@ -79,11 +82,31 @@ const Game = {
     window.addEventListener('touchstart', (e) => {
       try {
         if (e.touches && e.touches[0]) this.tapStart(e.touches[0].clientX, e.touches[0].clientY, false);
+        if (e.touches && e.touches.length >= 2) { this.touchShoot = true; return; }
+        if (this.state === 'play' && e.touches && e.touches[0]) {
+          const t0 = e.touches[0];
+          const fb = this.fsBtn, mb = this.modeBtn;
+          const onBtn = (b) => b && t0.clientX >= b.x && t0.clientX <= b.x + b.w && t0.clientY >= b.y && t0.clientY <= b.y + b.h;
+          if (!onBtn(fb) && !onBtn(mb)) {
+            this.joy.active = true; this.joy.sx = t0.clientX; this.joy.sy = t0.clientY; this.joy.x = 0; this.joy.y = 0;
+          }
+        }
       } catch (err) {}
     }, { passive: true });
-    window.addEventListener('touchstart', () => { this.touchShoot = true; }, { passive: true });
-    window.addEventListener('touchend', () => { this.touchShoot = false; });
-    window.addEventListener('touchcancel', () => { this.touchShoot = false; });
+    window.addEventListener('touchmove', (e) => {
+      try {
+        if (this.joy.active && e.touches && e.touches[0]) {
+          const t0 = e.touches[0];
+          this.joy.x = clamp((t0.clientX - this.joy.sx) / 60, -1, 1);
+          this.joy.y = clamp((this.joy.sy - t0.clientY) / 60, -1, 1);
+        }
+      } catch (err) {}
+    }, { passive: true });
+    window.addEventListener('touchend', (e) => {
+      this.touchShoot = !!(e.touches && e.touches.length >= 2);
+      if (!e.touches || e.touches.length === 0) { this.joy.active = false; this.joy.x = 0; this.joy.y = 0; }
+    });
+    window.addEventListener('touchcancel', () => { this.touchShoot = false; this.joy.active = false; this.joy.x = 0; this.joy.y = 0; });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 2) this.orbiting = false;
       else if (e.button === 0) this.mouse.down = false;
@@ -320,11 +343,26 @@ const Game = {
 
   tryFullscreen() {
     try {
-      if (window.innerWidth > window.innerHeight && !document.fullscreenElement && document.fullscreenEnabled) {
-        const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
-        if (p && p.catch) p.catch(() => {});
-      }
+      if (window.innerWidth <= window.innerHeight) return;
+      if (navigator.standalone) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      const de = document.documentElement;
+      const req = de.requestFullscreen || de.webkitRequestFullscreen || de.webkitRequestFullScreen;
+      if (req && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+        const p = req.call(de);
+        if (p && p.catch) p.catch(() => this.fsHint());
+        setTimeout(() => { if (!document.fullscreenElement && !document.webkitFullscreenElement) this.fsHint(); }, 900);
+      } else this.fsHint();
     } catch (e) {}
+  },
+
+  fsHint() {
+    try { window.scrollTo(0, 0); } catch (e) {}
+    if (this._fsHinted) return;
+    this._fsHinted = true;
+    if (typeof navigator !== 'undefined' && 'ontouchstart' in window) {
+      this.toast('📱 iPhone: „Teilen → Zum Home-Bildschirm“ — dort läuft das Spiel vollbild (ohne Balken)');
+    }
   },
 
   tapStart(x, y, isMouse) {
@@ -353,13 +391,22 @@ const Game = {
     }
   },
 
-  pollTilt(dt) {
+  tiltVec() {
+    const J = this.joy;
+    if (J.active) return { x: J.x, y: J.y, active: true };
     const T = this.tilt;
     T.active = !!(T.ok && (performance.now() - T.t < 700));
-    if (!T.active) return;
+    if (!T.active) return { x: 0, y: 0, active: false };
     const nx = clamp((T.gamma || 0) / 35, -1, 1);
     const ny = clamp(((T.beta || 0) - 45) / 30, -1, 1);
     T.x = nx; T.y = ny;
+    return { x: nx, y: ny, active: true };
+  },
+
+  pollTilt(dt) {
+    const V = this.tiltVec();
+    if (!V.active) return;
+    const nx = V.x, ny = V.y;
     if (!this._tiltOn) this._tiltOn = {};
     const set = (k, on) => {
       if (on) this.keys[k] = true;
@@ -430,7 +477,7 @@ const Game = {
     if (this.keys.KeyS || this.keys.ArrowDown) y += 1;
     if (this.keys.KeyA || this.keys.ArrowLeft) x -= 1;
     if (this.keys.KeyD || this.keys.ArrowRight) x += 1;
-    const T = this.tilt;
+    const T = this.tiltVec();
     if (T.active) { x += T.x; y -= T.y; }
     const l = Math.hypot(x, y);
     if (l > 1) { x /= l; y /= l; }
@@ -1452,7 +1499,8 @@ const Game = {
         : '3D: ↑/↓(W/S) = vorwärts/rückwärts · ←/→(A/D) = Figur drehen in 10°-Schritten · im Auto lenken ←/→ · Maus = zielen · F/Klick = schießen · E = Auto/Mission · Leertaste = Handbremse · 2 = 2D · P = Pause · M = Ton', 16, vh - 16);
     }
 
-    if (this.tilt.active && this.state === 'play') {
+    const TV = this.tiltVec();
+    if (TV.active && this.state === 'play') {
       const tx = vw - 56, ty = vh - 150;
       g.fillStyle = 'rgba(0,0,0,0.45)';
       g.beginPath(); g.arc(tx, ty, 30, 0, 7); g.fill();
@@ -1461,7 +1509,7 @@ const Game = {
       g.strokeStyle = 'rgba(255,255,255,0.2)';
       g.beginPath(); g.moveTo(tx - 30, ty); g.lineTo(tx + 30, ty); g.moveTo(tx, ty - 30); g.lineTo(tx, ty + 30); g.stroke();
       g.fillStyle = '#7dff6a';
-      g.beginPath(); g.arc(tx + clamp(this.tilt.x, -1, 1) * 22, ty - clamp(this.tilt.y, -1, 1) * 22, 7, 0, 7); g.fill();
+      g.beginPath(); g.arc(tx + clamp(TV.x, -1, 1) * 22, ty - clamp(TV.y, -1, 1) * 22, 7, 0, 7); g.fill();
       g.fillStyle = 'rgba(255,255,255,0.75)';
       g.font = '10px Verdana, sans-serif';
       g.textAlign = 'center';
