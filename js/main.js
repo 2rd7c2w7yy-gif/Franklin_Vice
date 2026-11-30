@@ -4,7 +4,7 @@ const Game = {
   vw: 0,
   vh: 0,
   keys: {},
-  mouse: { x: 0, y: 0, px: 0, down: false },
+  mouse: { x: 0, y: 0, px: 0, py: 0, down: false },
   orbiting: false,
   state: 'title',
   paused: false,
@@ -41,7 +41,11 @@ const Game = {
     window.addEventListener('blur', () => { this.keys = {}; this.mouse.down = false; this.orbiting = false; });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('mousemove', (e) => {
-      if (this.orbiting) Render3D.camYaw = (Render3D.camYaw || 0) - (e.clientX - this.mouse.px) * 0.006;
+      if (this.orbiting) {
+        Render3D.camYaw = (Render3D.camYaw || 0) - (e.clientX - this.mouse.px) * 0.006;
+        Render3D.camPitch = clamp((Render3D.camPitch || 0) + (e.clientY - this.mouse.py) * 0.004, -1.25, 1.25);
+      }
+      this.mouse.py = e.clientY;
       this.mouse.px = e.clientX;
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
@@ -114,6 +118,7 @@ const Game = {
       const dt = clamp((t - last) / 1000, 0, 0.05);
       last = t;
       try {
+        this.pollPad(dt);
         if (this.state === 'play' && !this.paused) this.update(dt);
         this.render();
       } catch (err) {
@@ -221,6 +226,11 @@ const Game = {
       if (c === 'KeyE' && this.state === 'play') this.tryInteract();
       if (c === 'Key2') this.setMode('2d');
       if (c === 'Key3') this.setMode('3d');
+      if (c === 'KeyV' && this.state === 'play' && this.mode === '3d' && Render3D.available) {
+        Render3D.firstPerson = !Render3D.firstPerson;
+        Render3D.camYaw = 0; Render3D.camPitch = 0;
+        this.toast(Render3D.firstPerson ? 'Ego-Perspektive (durch die Augen)' : 'Verfolgungs-Kamera');
+      }
       if (c === 'KeyH' && this.state === 'play') this.showKeys = !this.showKeys;
     }
   },
@@ -271,6 +281,58 @@ const Game = {
       return;
     }
     if (!this.mission && dist(p.x, p.y, this.marker.x, this.marker.y) < 40) this.startMission(this.marker.type);
+  },
+
+  pollPad(dt) {
+    if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
+    let gp = null;
+    try {
+      for (const pd of navigator.getGamepads()) if (pd && pd.connected) { gp = pd; break; }
+    } catch (e) { return; }
+    if (!gp) { this._padPrev = {}; return; }
+    if (!this._padSeen) {
+      this._padSeen = true;
+      SFX.init(); SFX.ensure();
+      if (this.state === 'title') { this.state = 'play'; this.toast('Willkommen in FRANKLIN! Finde den gelben Marker.'); }
+      else this.toast('🎮 Controller erkannt (PS5/PS4/Standard)');
+    }
+    const ax = gp.axes || [];
+    const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const prev = this._padPrev || {};
+    const pressed = (i) => b(i) && !prev[i];
+    const dz = 0.28;
+    const lx = Math.abs(ax[0] || 0) > dz ? ax[0] : 0;
+    const ly = Math.abs(ax[1] || 0) > dz ? ax[1] : 0;
+    const rx = Math.abs(ax[2] || 0) > dz ? ax[2] : 0;
+    const ry = Math.abs(ax[3] || 0) > dz ? ax[3] : 0;
+    this.keys.KeyW = !!(this.keys.KeyW || ly < 0 || b(12));
+    this.keys.KeyS = !!(this.keys.KeyS || ly > 0 || b(13));
+    this.keys.KeyA = !!(this.keys.KeyA || lx < 0 || b(14));
+    this.keys.KeyD = !!(this.keys.KeyD || lx > 0 || b(15));
+    this.keys.KeyF = !!(this.keys.KeyF || b(2) || b(7));
+    this.keys.Space = !!(this.keys.Space || b(7));
+    this.keys.KeyE = !!(this.keys.KeyE || pressed(0));
+    if (this.mode === '3d' && Render3D.available) {
+      Render3D.camYaw = (Render3D.camYaw || 0) + rx * 2.6 * dt;
+      Render3D.camPitch = clamp((Render3D.camPitch || 0) - ry * 1.8 * dt, -1.25, 1.25);
+    }
+    if (this.state === 'title' && gp.buttons.some(bb => bb && bb.pressed)) {
+      this.state = 'play';
+      this.toast('Willkommen in FRANKLIN! Finde den gelben Marker.');
+    }
+    if (this.state === 'play') {
+      if (pressed(0)) { if (this.editPlace) this.confirmEdit(); else this.tryInteract(); }
+      if (pressed(1) && (this.state === 'wasted' || this.state === 'busted')) this.respawn();
+      if (pressed(9)) this.paused = !this.paused;
+      if (pressed(3)) this.setMode(this.mode === '3d' ? '2d' : '3d');
+      if (pressed(16)) this.showKeys = !this.showKeys;
+      if (pressed(8) && this.editPlace) this.cancelEdit();
+      if (pressed(4) && this.editPlace) this.editPlace.rot -= 5 * Math.PI / 180;
+      if (pressed(5) && this.editPlace) this.editPlace.rot += 5 * Math.PI / 180;
+      if (pressed(10)) Render3D.firstPerson = !Render3D.firstPerson;
+    }
+    this._padPrev = {};
+    for (let i = 0; i < gp.buttons.length; i++) this._padPrev[i] = b(i);
   },
 
   inputVector() {
@@ -1290,6 +1352,8 @@ const Game = {
         ['E', 'Auto / aussteigen / Mission'],
         ['Leertaste', 'Handbremse (Auto)'],
         ['2 / 3', '2D / 3D-Modus'],
+        ['V', 'Ego / Verfolger (3D)'],
+        ['🎮 Pad', 'L-Stick bewegen · R-Stick Kamera · ✕=E · □=F'],
         ['P · M · H', 'Pause · Ton · diese Box']
       ] : [
         ['W/S · Pfeile ↑/↓', 'vorwärts / rückwärts'],
@@ -1299,6 +1363,8 @@ const Game = {
         ['E', 'Auto / aussteigen / Mission'],
         ['Leertaste', 'Handbremse (Auto)'],
         ['2 / 3', '2D / 3D-Modus'],
+        ['V', 'Ego / Verfolger (3D)'],
+        ['🎮 Pad', 'L-Stick bewegen · R-Stick Kamera · ✕=E · □=F'],
         ['P · M · H', 'Pause · Ton · diese Box']
       ]);
       g.textAlign = 'left';

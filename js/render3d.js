@@ -20,6 +20,8 @@ const Render3D = {
   headlightCons: [],
   camPos: null,
   camYaw: 0,
+  camPitch: 0,
+  firstPerson: true,
   fov: 62,
 
   init() {
@@ -562,6 +564,7 @@ const Render3D = {
       if (!m) { m = this.makeCarMesh(car); this.carMeshes.set(car, m); }
       m.position.set(car.x, 0, car.y);
       m.rotation.y = -car.angle;
+      m.visible = !(this.firstPerson && Game.player.inCar === car);
       if (m.userData.barRed) {
         const on = Math.floor(t * 8) % 2 === 0;
         m.userData.barRed.material.color.setHex(on ? 0xff2222 : 0x550000);
@@ -614,7 +617,7 @@ const Render3D = {
     }
     const p = Game.player;
     const pe = p.inCar || p;
-    this.playerMesh.visible = !p.inCar;
+    this.playerMesh.visible = !p.inCar && !this.firstPerson;
     this.playerMesh.position.set(p.x, 0, p.y);
     this.playerMesh.rotation.y = -p.angle;
     this.marker.visible = true;
@@ -676,6 +679,28 @@ const Render3D = {
     const p = Game.player;
     const pe = p.inCar || p;
     const sp = p.inCar ? p.inCar.speedAbs() : Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+    if (this.firstPerson) {
+      const targetAng = pe.angle + (this.camYaw || 0);
+      if (this.camAng == null) this.camAng = targetAng;
+      this.camAng += angleDiff(targetAng, this.camAng) * (1 - Math.pow(0.02, dt));
+      const ang = this.camAng;
+      const eyeH = p.inCar ? 5.4 : 17;
+      const fOff = p.inCar ? 5 : 0;
+      const tx = pe.x + Math.cos(ang) * fOff, tz = pe.y + Math.sin(ang) * fOff;
+      if (!this.camPos) this.camPos = new THREE.Vector3(tx, eyeH, tz);
+      if (Math.hypot(tx - this.camPos.x, tz - this.camPos.z) > 600) this.camPos.set(tx, eyeH, tz);
+      const k = 1 - Math.pow(0.0001, dt);
+      this.camPos.x += (tx - this.camPos.x) * k;
+      this.camPos.z += (tz - this.camPos.z) * k;
+      this.camPos.y += (eyeH - this.camPos.y) * k;
+      this.camera.position.copy(this.camPos);
+      const pitch = clamp(this.camPitch || 0, -1.25, 1.25);
+      this.camera.lookAt(this.camPos.x + Math.cos(ang) * 30, this.camPos.y + Math.sin(pitch) * 30, this.camPos.z + Math.sin(ang) * 30);
+      const fovT = 68 + clamp(sp / CFG.CAR_MAXF, 0, 1) * 14;
+      this.fov += (fovT - this.fov) * k;
+      if (Math.abs(this.fov - this.camera.fov) > 0.1) { this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
+      return;
+    }
     const dist = (p.inCar ? 160 : 115) + sp * 0.14;
     const height = (p.inCar ? 88 : 72) + sp * 0.05;
     const targetAng = pe.angle + (this.camYaw || 0);

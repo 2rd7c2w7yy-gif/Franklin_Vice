@@ -28,7 +28,8 @@ Es ist eine statische Web-App ohne Build-Schritt und ohne Abhängigkeiten:
 | automatisch (3D) | Folgt die Figur beim Vorwärtslaufen einem kurvigen Weg, dreht sie **ohne weiteres Lenken** in 10°-Schritten der Kurve entlang |
 | beliebige Taste | Titel-Screen starten |
 | Maus | Zielen (Schussrichtung folgt dem Fadenkreuz) |
-| rechte Maustaste ziehen | Kamera um den Spieler drehen (nur 3D) |
+| rechte Maustaste ziehen | Kamera um den Spieler drehen + hoch/runter schauen (nur 3D) |
+| `V` | **Ego-Perspektive** (Kamera durch die Augen der Figur, Figur selbst unsichtbar) ↔ Verfolgungs-Kamera umschalten (nur 3D; im Auto ebenfalls Ego) |
 | `E` | Auto klauen / aussteigen, Mission am gelben Marker starten |
 | `Leertaste` | Handbremse (Drift) |
 | `F` oder linker Klick | Schießen |
@@ -39,6 +40,7 @@ Es ist eine statische Web-App ohne Build-Schritt und ohne Abhängigkeiten:
 | `R` | Nach WASTED / BUSTED neu starten |
 | `Enter` | Spiel starten (alternativ beliebige Bewegungs-Taste) |
 | URL-Parameter `?mode=2d` | erzwingt 2D-Modus (z. B. bei WebGL-Problemen) |
+| **PS5-/PS4-Controller** (Standard-Gamepad-API) | linker Stick = bewegen (3D: vor/zurück + 10°-drehen, 2D: Himmelsrichtung + Auto-Folgen), rechter Stick = Kamera drehen/schauen (3D), D-Pad = bewegen, ✕ (Cross) = E (Auto/Mission), □ (Square) = schießen, R2 = Handbremse, ○ (Circle) = R (Respawn), △ (Triangle) = 2D/3D, Options = Pause, PS-Taste = Tastenbox, L3 = Ego/Verfolger, L1/R1 = Gebäude drehen (Editor-Platzierung); beliebiger Knopf startet den Titel-Screen |
 
 ## Features
 
