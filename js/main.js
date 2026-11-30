@@ -79,7 +79,13 @@ const Game = {
           this.setMode(this.mode === '3d' ? '2d' : '3d');
         } else if (this.state === 'title' && eb && e.clientX >= eb.x && e.clientX <= eb.x + eb.w && e.clientY >= eb.y && e.clientY <= eb.y + eb.h) {
           try { location.href = 'editor.html'; } catch (err) {}
-        } else this.mouse.down = true;
+        } else {
+          this.mouse.down = true;
+          if (this.state === 'title') {
+            this.state = 'play';
+            this.toast('Willkommen in FRANKLIN! Finde den gelben Marker.');
+          }
+        }
       }
     });
     window.addEventListener('mouseup', (e) => {
@@ -1576,7 +1582,7 @@ const Game = {
     if (Math.floor(this.time * 1.6) % 2 === 0 || this.time < 0.1) {
       g.font = 'bold 26px Verdana, sans-serif';
       g.fillStyle = '#ffe63c';
-      g.fillText('▶ Beliebige Taste drücken zum Spielen ◀', vw / 2, vh / 2 + 140);
+      g.fillText('▶ Tippen oder beliebige Taste drücken zum Spielen ◀', vw / 2, vh / 2 + 140);
     }
     const eb = { x: vw / 2 - 170, y: vh / 2 + 168, w: 340, h: 38 };
     this.editorBtn = eb;

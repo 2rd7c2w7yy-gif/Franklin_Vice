@@ -26,7 +26,7 @@ Es ist eine statische Web-App ohne Build-Schritt und ohne Abhängigkeiten:
 | `↑` / `↓` (W/S) | **3D-Modus:** Figur vorwärts / rückwärts bewegen (in Blickrichtung) |
 | `←` / `→` (A/D) | **3D-Modus:** Figur **drehen** — nur in **10°-Schritten** (Tank-Steuerung); im Auto (beide Modi): lenken |
 | automatisch (3D) | Folgt die Figur beim Vorwärtslaufen einem kurvigen Weg, dreht sie **ohne weiteres Lenken** in 10°-Schritten der Kurve entlang |
-| beliebige Taste | Titel-Screen starten |
+| beliebige Taste **oder Tippen/Klick auf dem Bildschirm** | Titel-Screen starten (auf dem Handy: erster Tap startet das Spiel UND fragt die Neigungs-Steuerung frei) |
 | Maus | Zielen (Schussrichtung folgt dem Fadenkreuz) |
 | rechte Maustaste ziehen | Kamera um den Spieler drehen + hoch/runter schauen (nur 3D) |
 | `V` | **Ego-Perspektive** (Kamera durch die Augen der Figur, Figur selbst unsichtbar) ↔ Verfolgungs-Kamera umschalten (nur 3D; im Auto ebenfalls Ego) |
