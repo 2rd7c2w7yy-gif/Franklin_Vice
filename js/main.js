@@ -46,32 +46,14 @@ const Game = {
     window.addEventListener('keyup', (e) => this.onKey(e, false));
     window.addEventListener('blur', () => { this.keys = {}; this.mouse.down = false; this.orbiting = false; });
     window.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('deviceorientation', (e) => {
-      if (e.beta == null && e.gamma == null) return;
-      const T = this.tilt;
-      if (T.nb == null) { T.nb = e.beta || 0; T.ng = e.gamma || 0; }
-      T.beta = e.beta || 0;
-      T.gamma = e.gamma || 0;
-      T.t = performance.now();
-      T.ok = true;
-    });
-    window.addEventListener('deviceorientationabsolute', (e) => {
-      if (e.beta == null && e.gamma == null) return;
-      const T = this.tilt;
-      if (T.nb == null) { T.nb = e.beta || 0; T.ng = e.gamma || 0; }
-      T.beta = e.beta || 0; T.gamma = e.gamma || 0;
-      T.t = performance.now(); T.ok = true;
-    });
-    window.addEventListener('touchstart', () => {
-      if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
-        try {
-          DeviceOrientationEvent.requestPermission().then(r => {
-            this.tilt.ok = (r === 'granted');
-            if (this.state !== 'title') this.toast(r === 'granted' ? '📱 Neigungssteuerung aktiv' : 'Neigungssteuerung nicht erlaubt — bitte in den iOS-Einstellungen freigeben');
-          }).catch(() => {});
-        } catch (e) {}
-      } else this.tilt.ok = true;
-    }, { once: true });
+    window.addEventListener('deviceorientation', (e) => this.noteTilt(e));
+    window.addEventListener('deviceorientationabsolute', (e) => this.noteTilt(e));
+    try {
+      const sco = (typeof screen !== 'undefined' && screen && screen.orientation) ? screen.orientation : null;
+      if (sco && sco.addEventListener) sco.addEventListener('change', () => { this.tilt.nb = null; this.tilt.ng = null; this.resize(); this.tryFullscreen(); });
+    } catch (e) {}
+    window.addEventListener('touchstart', () => this.askPerm(), { once: true });
+    window.addEventListener('click', () => this.askPerm(), { once: true });
     window.addEventListener('mousemove', (e) => {
       if (this.orbiting) {
         Render3D.camYaw = (Render3D.camYaw || 0) - (e.clientX - this.mouse.px) * 0.006;
@@ -377,16 +359,7 @@ const Game = {
   tapStart(x, y, isMouse) {
     try { SFX.init(); SFX.ensure(); } catch (e) {}
     this.tryFullscreen();
-    if (!this._permAsked && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
-      this._permAsked = true;
-      try {
-        DeviceOrientationEvent.requestPermission().then(r => {
-          this.tilt.ok = (r === 'granted');
-          if (r === 'granted') { if (this.state !== 'title') this.toast('📱 Neigungssteuerung aktiv'); }
-          else if (this.state !== 'title') this.toast('Neigung nicht erlaubt — bitte Finger-Joystick nutzen (einfach ziehen)');
-        }).catch(() => {});
-      } catch (e) {}
-    }
+    this.askPerm();
     const mb = this.modeBtn, eb = this.editorBtn, fb = this.fsBtn;
     if (fb && x >= fb.x && x <= fb.x + fb.w && y >= fb.y && y <= fb.y + fb.h) {
       try {
@@ -410,14 +383,56 @@ const Game = {
     }
   },
 
+  tiltAngle() {
+    let a = 0;
+    try {
+      const hasSc = (typeof screen !== 'undefined' && screen && screen.orientation && typeof screen.orientation.angle === 'number');
+      if (hasSc) a = screen.orientation.angle;
+      else if (typeof window !== 'undefined' && typeof window.orientation === 'number') a = ((-window.orientation) % 360 + 360) % 360;
+    } catch (e) {}
+    return ((Math.round(a / 90) * 90) % 360 + 360) % 360;
+  },
+
+  noteTilt(e) {
+    if (!e || (e.beta == null && e.gamma == null)) return;
+    const T = this.tilt;
+    const b = e.beta || 0, g = e.gamma || 0;
+    if (T.nb == null) { T.nb = b; T.ng = g; }
+    else {
+      const db = b - T.nb, dg = g - T.ng;
+      if (Math.abs(db) < 10 && Math.abs(dg) < 10) { T.nb += db * 0.12; T.ng += dg * 0.12; }
+    }
+    T.beta = b; T.gamma = g;
+    T.t = performance.now();
+    T.ok = true;
+  },
+
+  askPerm() {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+        if (this.tilt.ok) return;
+        DeviceOrientationEvent.requestPermission().then(r => {
+          const ok = (r === 'granted');
+          if (ok && !this.tilt.ok && this.state !== 'title') this.toast('📱 Neigungssteuerung aktiv');
+          if (!ok && this.state !== 'title') this.toast('Neigung nicht erlaubt — Finger-Joystick nutzen (einfach ziehen)');
+          this.tilt.ok = ok;
+        }).catch(() => {});
+      } else if (typeof DeviceOrientationEvent !== 'undefined') this.tilt.ok = true;
+    } catch (e) {}
+  },
+
   tiltVec() {
     const J = this.joy;
     if (J.active) return { x: J.x, y: J.y, active: true };
     const T = this.tilt;
-    T.active = !!(T.ok && (performance.now() - T.t < 700));
+    T.active = !!(T.ok && (performance.now() - T.t < 900));
     if (!T.active) return { x: 0, y: 0, active: false };
-    const nx = clamp(((T.gamma || 0) - (T.ng || 0)) / 30, -1, 1);
-    const ny = clamp(((T.beta || 0) - (T.nb != null ? T.nb : 45)) / 30, -1, 1);
+    const A = this.tiltAngle() * Math.PI / 180;
+    const ca = Math.cos(A), sa = Math.sin(A);
+    const db = (T.beta || 0) - (T.nb != null ? T.nb : 45);
+    const dg = (T.gamma || 0) - (T.ng || 0);
+    const nx = clamp((ca * dg - sa * db) / 30, -1, 1);
+    const ny = clamp((sa * dg + ca * db) / 30, -1, 1);
     T.x = nx; T.y = ny;
     return { x: nx, y: ny, active: true };
   },
@@ -1519,7 +1534,8 @@ const Game = {
     }
 
     const TV = this.tiltVec();
-    if (TV.active && this.state === 'play') {
+    const isTouch = (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0) || ('ontouchstart' in window);
+    if (isTouch && this.state === 'play') {
       const tx = vw - 56, ty = vh - 150;
       g.fillStyle = 'rgba(0,0,0,0.45)';
       g.beginPath(); g.arc(tx, ty, 30, 0, 7); g.fill();
@@ -1527,12 +1543,21 @@ const Game = {
       g.beginPath(); g.arc(tx, ty, 30, 0, 7); g.stroke();
       g.strokeStyle = 'rgba(255,255,255,0.2)';
       g.beginPath(); g.moveTo(tx - 30, ty); g.lineTo(tx + 30, ty); g.moveTo(tx, ty - 30); g.lineTo(tx, ty + 30); g.stroke();
-      g.fillStyle = '#7dff6a';
-      g.beginPath(); g.arc(tx + clamp(TV.x, -1, 1) * 22, ty - clamp(TV.y, -1, 1) * 22, 7, 0, 7); g.fill();
+      if (TV.active) {
+        g.fillStyle = '#7dff6a';
+        g.beginPath(); g.arc(tx + clamp(TV.x, -1, 1) * 22, ty - clamp(TV.y, -1, 1) * 22, 7, 0, 7); g.fill();
+      } else {
+        g.fillStyle = this.tilt.ok ? 'rgba(255,255,255,0.5)' : '#ff5a5a';
+        g.beginPath(); g.arc(tx, ty, 7, 0, 7); g.fill();
+      }
       g.fillStyle = 'rgba(255,255,255,0.75)';
       g.font = '10px Verdana, sans-serif';
       g.textAlign = 'center';
-      g.fillText('NEIGUNG', tx, ty + 44);
+      g.fillText('NEIGUNG' + (TV.active ? '' : (this.tilt.ok ? ' …' : ' aus')), tx, ty + 44);
+      if (TV.active) {
+        g.fillStyle = 'rgba(255,255,255,0.45)';
+        g.fillText('β' + Math.round(this.tilt.beta || 0) + '° γ' + Math.round(this.tilt.gamma || 0) + '°', tx, ty + 56);
+      }
     }
     if (this.showKeys && this.state === 'play') {
       const rows = (this.mode === '2d' ? [
@@ -1684,6 +1709,7 @@ const Game = {
       'Gelbe Marker = Missionen (Taxi, Pakete, Wald-Sprint)',
       '2 = 2D-Top-Down · 3 = 3D (Third-Person) — Vorsicht: ★ bei Verbrechen → WASTED / BUSTED!'
     ];
+    if (('ontouchstart' in window) || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0)) lines.push('Handy: neigen = steuern (iOS: beim ersten Tippen „Erlauben“ wählen) · 1 Finger ziehen = Joystick · 2 Finger = schießen · Querformat = Vollbild');
     lines.forEach((l, i) => g.fillText(l, vw / 2, vh / 2 - 16 + i * 26));
     g.font = 'bold 15px Verdana, sans-serif';
     g.fillStyle = '#ffe63c';

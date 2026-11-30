@@ -250,6 +250,16 @@ localStorage bleiben erhalten; nur über iOS Einstellungen → Safari → Verlau
 Websitedaten löschen lässt er sich manuell leeren). Auf dem Desktop nach Updates
 kurz Strg+F5 drücken.
 
+## Neigungssteuerung (Handy)
+
+Achsen werden aus der Bildschirmausrichtung (`screen.orientation.angle`, Fallback
+`window.orientation`) in Bildschirmkoordinaten umgerechnet — funktioniert in
+Hoch- UND Querformat. Der Neutralpunkt driftet langsam zur aktuellen Halteposition
+(nach), wird bei Orientierungswechsel zurueckgesetzt. iOS fragt beim ersten Tippen
+nach der Bewegungs&Lage-Berechtigung („Erlauben“). HUD zeigt rechts unten den
+Status („NEIGUNG“, grün = aktiv mit β/γ-Werten, grau = wartet, rot = aus) — ohne
+Berechtigung: 1 Finger ziehen = Joystick, 2 Finger = schießen.
+
 ## Technik
 
 HTML5 Canvas (2D) + WebGL via **Three.js r149** (MIT-Lizenz, lokal vendored in
