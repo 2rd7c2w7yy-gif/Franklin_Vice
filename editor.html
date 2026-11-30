@@ -91,9 +91,37 @@
     <div class="small" style="margin-top:8px">Die Gebäude liegen im localStorage dieses Browsers und werden beim Spiel automatisch geladen (2D + 3D). Mit „JSON exportieren“ bekommst du eine Datei, die du ins Repo legen kannst (z. B. als `custom_buildings.json`), um sie dauerhaft zu sichern.</div>
   </div>
 </main>
-<script src="js/config.js"></script>
-<script src="js/geodata.js"></script>
-<script src="js/facade.js"></script>
-<script src="js/editor.js"></script>
+<script>
+window.__FVE_FILES = ["","js/config.js","js/geodata.js","js/facade.js","js/editor.js"];
+document.addEventListener('DOMContentLoaded', function () {
+  function loadAll(ver) {
+    var v = '?v=' + encodeURIComponent(ver || '0');
+    var list = window.__FVE_FILES.slice(1);
+    var i = 0;
+    (function next() {
+      if (i >= list.length) return;
+      var s = document.createElement('script');
+      s.src = list[i++] + v;
+      s.onload = next; s.onerror = next;
+      document.head.appendChild(s);
+    })();
+  }
+  try {
+    fetch('version.txt', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : '0'; }).then(function (t) {
+      var ver = (t || '0').trim() || '0';
+      var last = null;
+      try { last = localStorage.getItem('fve_ver'); } catch (e) {}
+      if (last && last !== ver && !location.search.includes('v=')) {
+        try { localStorage.setItem('fve_ver', ver); } catch (e) {}
+        var qs = location.search.replace(/^\?/, '').replace(/(^|&)v=[^&]*&?/, '$1').replace(/^&|&$/, '');
+        location.href = location.pathname + '?v=' + encodeURIComponent(ver) + (qs ? '&' + qs : '');
+        return;
+      }
+      try { localStorage.setItem('fve_ver', ver); } catch (e) {}
+      loadAll(ver);
+    }).catch(function () { loadAll('0'); });
+  } catch (e) { loadAll('0'); }
+});
+</script>
 </body>
 </html>

@@ -239,6 +239,17 @@ Grundriss, Höhe (`building:levels`), Dachform (`roof:shape` — in 3D als
 Dachkörper, in 2D als Dachfarbe) und Fassade (Typ-abhängige Textur) den echten
 Häusern möglichst nahekommen. Details siehe `photos/README.md`.
 
+## Auto-Update (Cache)
+
+`version.txt` wird bei jedem Deploy neu gesetzt. `index.html` und `editor.html`
+laden alle Skripte/Stile mit `?v=<version>` (Cache-Busting) und springen bei
+Versionswechsel einmalig auf die neue URL um. Dadurch bekommt auch eine auf dem
+Home-Bildschirm gespeicherte Web-App nach jedem Deploy automatisch die neueste
+Version (der Home-Screen-Cache selbst wird beim Schließen/Öffnen NICHT gelöscht — Cache und
+localStorage bleiben erhalten; nur über iOS Einstellungen → Safari → Verlauf und
+Websitedaten löschen lässt er sich manuell leeren). Auf dem Desktop nach Updates
+kurz Strg+F5 drücken.
+
 ## Technik
 
 HTML5 Canvas (2D) + WebGL via **Three.js r149** (MIT-Lizenz, lokal vendored in
