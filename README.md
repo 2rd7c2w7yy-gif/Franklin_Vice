@@ -45,6 +45,7 @@ Es ist eine statische Web-App ohne Build-Schritt und ohne Abhängigkeiten:
 ## Features
 
 - **James-Monroe-Ring 53 + 55** (Sahle California Doppelhaus): echtes Foto als 3D-Fassadenfoto hinterlegt (`photos/jmr_53_55.jpg`), Hausnummern 53/55 vergeben, grünes Flachdach + Dachterrassen (Staffelgeschoss 2 m)
+- **Doppelte Welt-Skala** (`CFG.WORLD_S = 1.84` px/m statt 0.92): Straßen und Gebäude wirken doppelt so groß, Maße in Metern bleiben realistisch (Wohnstraße ~9,8 m breit); alle px-Schwellen (Clearance, Baum-Abstände, Label-Größen) skalieren mit `World.k = s/0.92`, Geschwindigkeiten sind verdoppelt (gleiches Spielgefühl), Figuren/Fahrzeuge behalten ihre Sprite-Größe → realistischere Proportionen; 3D skaliert die Welt-XZ über `worldRoot` zurück, sodass Gebäude im Verhältnis zur Figur doppelt so groß wirken
 - **Hausnummern**: 579 Gebäude tragen ihre echte OSM-Hausnummer (`addr:housenumber`), in der 2D-Karte als Zahl auf dem Dach beschriftet; Lookup per `World.byHn(nr, straße)` — damit lassen sich Fotos per Hausnummer einem Gebäude zuordnen (Editor übernimmt Nr. automatisch, wenn EXIF-GPS/OSM passt)
 - Offene Welt mit der **echten Straßenkarte des Stadtteils Franklin (Mannheim-Käfertal)** aus
   OpenStreetMap — Ausschnitt **vom Alter Postweg (Westen) bis zur Bensheimer Straße (Süden)**,

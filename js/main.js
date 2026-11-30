@@ -401,7 +401,7 @@ const Game = {
           let mx = iv.x, my = iv.y;
           let wa = World.wayAt(p.x, p.y, Math.atan2(iv.y, iv.x));
           if (!wa) wa = World.wayAt(p.x, p.y, p.angle);
-          if (wa && wa.d < wa.width / 2 + 5) { mx = Math.cos(wa.ang); my = Math.sin(wa.ang); }
+          if (wa && wa.d < wa.width / 2 + 5 * (World.k || 1)) { mx = Math.cos(wa.ang); my = Math.sin(wa.ang); }
           const target = Math.atan2(my, mx);
           p.angle += angleDiff(target, p.angle) * Math.min(1, 14 * dt);
           p.vx += mx * CFG.PLAYER_ACCEL * dt;
@@ -413,7 +413,7 @@ const Game = {
       const step = Math.PI / 18;
       if (turnIn === 0 && fwd > 0) {
         const wa = World.wayAt(p.x, p.y, p.angle);
-        if (wa && wa.d < wa.width / 2 + 5) {
+        if (wa && wa.d < wa.width / 2 + 5 * (World.k || 1)) {
           const diff = angleDiff(wa.ang, p.angle);
           if (Math.abs(diff) > 0.03) turnIn = diff > 0 ? 1 : -1;
         }

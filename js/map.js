@@ -104,7 +104,8 @@ const World = {
     this.mPerDegLat = 110540;
     const wM = (this.bbox[2] - this.bbox[0]) * this.mPerDegLon;
     const hM = (this.bbox[3] - this.bbox[1]) * this.mPerDegLat;
-    this.s = 0.92;
+    this.s = (typeof CFG !== 'undefined' && CFG.WORLD_S) || 1.84;
+    this.k = this.s / 0.92;
     this.W = Math.round(wM * this.s) + 2 * this.PAD;
     this.H = Math.round(hM * this.s) + 2 * this.PAD;
 
@@ -117,8 +118,8 @@ const World = {
       const cum = [0];
       for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       const len = cum[cum.length - 1];
-      if (len < 30) continue;
-      const w = { pts, cum, len, cls: rw.c, name: rw.n, width: this.ROAD_WIDTHS[rw.c] || 8, a: rw.a, b: rw.b, rb: rw.rb || 0 };
+      if (len < 30 * this.k) continue;
+      const w = { pts, cum, len, cls: rw.c, name: rw.n, width: (this.ROAD_WIDTHS[rw.c] || 8) * this.k, a: rw.a, b: rw.b, rb: rw.rb || 0 };
       w.idx = this.roadWays.length;
       this.roadWays.push(w);
       const idx = this.roadWays.length - 1;
@@ -132,7 +133,7 @@ const World = {
     this.driveWays = this.roadWays.filter(w => w.cls !== 'path');
     this.bikeWays = this.roadWays.filter(w => !['motorway', 'motorway_link', 'trunk', 'trunk_link'].includes(w.cls));
     this.driveSet = new Set(this.driveWays.map(w => w.idx));
-    this.mainWays = this.roadWays.filter(w => w.width >= 11);
+    this.mainWays = this.roadWays.filter(w => w.width >= 11 * this.k);
     this.mainSet = new Set(this.mainWays.map(w => w.idx));
 
     for (const rw of GEO.rails) {
@@ -145,7 +146,7 @@ const World = {
       for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       const len = cum[cum.length - 1];
       if (len < 20) continue;
-      const w = { pts, cum, len, cls: 'rail', name: rw.n, width: 8, a: rw.a, b: rw.b };
+      const w = { pts, cum, len, cls: 'rail', name: rw.n, width: 8 * this.k, a: rw.a, b: rw.b };
       w.idx = this.railWays.length;
       this.railWays.push(w);
       const idx = this.railWays.length - 1;
@@ -187,14 +188,14 @@ const World = {
       if (pts.length < 3) continue;
       let area = 0;
       for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) area += (pts[j][0] + pts[i][0]) * (pts[j][1] - pts[i][1]);
-      if (Math.abs(area / 2) < 28) continue;
+      if (Math.abs(area / 2) < 28 * this.k * this.k) continue;
       const rcx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
       const rcy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-      if (this.roadClearance([[rcx, rcy]], this.mainSet) < -6) continue;
-      pts = this.trimToClearance(pts, 0.5);
-      if (this.roadClearance(pts) < 0.5) continue;
-      let cpts = this.trimToClearance(pts, 11);
-      if (cpts.length && this.roadClearance(cpts) < 11) cpts = [];
+      if (this.roadClearance([[rcx, rcy]], this.mainSet) < -6 * this.k) continue;
+      pts = this.trimToClearance(pts, 0.5 * this.k);
+      if (this.roadClearance(pts) < 0.5 * this.k) continue;
+      let cpts = this.trimToClearance(pts, 11 * this.k);
+      if (cpts.length && this.roadClearance(cpts) < 11 * this.k) cpts = [];
       const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
       const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
       const col = CFG.PALETTE.building[Math.abs((cx * 13 + cy * 7) | 0) % CFG.PALETTE.building.length];
@@ -211,14 +212,14 @@ const World = {
       for (let i = 0; i < want * 6 && treeBudget > 0; i++) {
         const x = x0 + Math.random() * (x1 - x0), y = y0 + Math.random() * (y1 - y0);
         if (!this.pointInPoly(x, y, gn.pts)) continue;
-        const tr = 9 + Math.random() * 7;
+        const tr = (9 + Math.random() * 7) * this.k;
         let minCl = Infinity;
-        for (const s of this.segsNear(x, y, 70)) {
+        for (const s of this.segsNear(x, y, 70 * this.k)) {
           const c = this.segClosest(x, y, s.ax, s.ay, s.bx, s.by);
           const cl = c.d - s.w / 2;
           if (cl < minCl) minCl = cl;
         }
-        if (minCl < tr + 5) continue;
+        if (minCl < tr + 5 * this.k) continue;
         this.trees.push({ x, y, r: tr });
         treeBudget--;
       }
@@ -243,14 +244,14 @@ const World = {
         let inGreen = false;
         for (const gn of this.greens) { if (this.pointInPoly(x, y, gn.pts)) { inGreen = true; break; } }
         if (inGreen) continue;
-        const tr = 12 + Math.random() * 5;
+        const tr = (12 + Math.random() * 5) * this.k;
         let minCl = Infinity;
-        for (const s of this.segsNear(x, y, 70)) {
+        for (const s of this.segsNear(x, y, 70 * this.k)) {
           const c = this.segClosest(x, y, s.ax, s.ay, s.bx, s.by);
           const cl = c.d - s.w / 2;
           if (cl < minCl) minCl = cl;
         }
-        if (minCl < tr + 5) continue;
+        if (minCl < tr + 5 * this.k) continue;
         this.trees.push({ x, y, r: tr });
         beltBudget--;
       }
@@ -372,7 +373,7 @@ const World = {
   buildSegHash() {
     this.segHash = new Map();
     const putSeg = (seg) => {
-      const x0 = Math.min(seg.ax, seg.bx) - 40, x1 = Math.max(seg.ax, seg.bx) + 40;
+      const x0 = Math.min(seg.ax, seg.bx) - 40 * this.k, x1 = Math.max(seg.ax, seg.bx) + 40 * this.k;
       const y0 = Math.min(seg.ay, seg.by) - 40, y1 = Math.max(seg.ay, seg.by) + 40;
       for (let cx = Math.floor(x0 / this.CELL); cx <= Math.floor(x1 / this.CELL); cx++) {
         for (let cy = Math.floor(y0 / this.CELL); cy <= Math.floor(y1 / this.CELL); cy++) {
@@ -398,7 +399,7 @@ const World = {
 
   wayAt(x, y, refAngle) {
     let best = null;
-    for (const s of this.segsNear(x, y, 70)) {
+    for (const s of this.segsNear(x, y, 70 * this.k)) {
       const c = this.segClosest(x, y, s.ax, s.ay, s.bx, s.by);
       if (c.d < s.w / 2 + 6 && (!best || c.d < best.d)) {
         let ang = Math.atan2(s.by - s.ay, s.bx - s.ax);
@@ -423,7 +424,7 @@ const World = {
   onRoadOrWalk(x, y) {
     if (x < 4 || y < 4 || x > this.W - 4 || y > this.H - 4) return false;
     for (const s of this.segsNear(x, y, 60)) {
-      if (this.segClosest(x, y, s.ax, s.ay, s.bx, s.by).d < s.w / 2 + 3) return true;
+      if (this.segClosest(x, y, s.ax, s.ay, s.bx, s.by).d < s.w / 2 + 3 * this.k) return true;
     }
     return false;
   },
@@ -431,7 +432,7 @@ const World = {
   onDrive(x, y) {
     if (x < 4 || y < 4 || x > this.W - 4 || y > this.H - 4) return false;
     for (const s of this.segsNear(x, y, 60)) {
-      if (s.wi >= 0 && this.driveSet.has(s.wi) && this.segClosest(x, y, s.ax, s.ay, s.bx, s.by).d < s.w / 2 + 3) return true;
+      if (s.wi >= 0 && this.driveSet.has(s.wi) && this.segClosest(x, y, s.ax, s.ay, s.bx, s.by).d < s.w / 2 + 3 * this.k) return true;
     }
     return false;
   },
@@ -467,7 +468,7 @@ const World = {
       const steps = Math.max(1, Math.ceil(el / 30));
       for (let k = 0; k <= steps; k++) {
         const mx = ax + (bx - ax) * (k / steps), my = ay + (by - ay) * (k / steps);
-        for (const s of this.segsNear(mx, my, 60)) {
+        for (const s of this.segsNear(mx, my, 60 * this.k)) {
           if (poolSet && !poolSet.has(s.wi)) continue;
           const c = this.segClosest(mx, my, s.ax, s.ay, s.bx, s.by);
           const cl = c.d - s.w / 2;
@@ -477,14 +478,14 @@ const World = {
     }
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const rad = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 70;
+    const rad = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 70 * this.k;
     for (const s of this.segsNear(cx, cy, rad)) {
       if (poolSet && !poolSet.has(s.wi)) continue;
       const el = Math.hypot(s.bx - s.ax, s.by - s.ay);
       const steps = Math.max(1, Math.ceil(el / 18));
       for (let k = 0; k <= steps; k++) {
         const mx = s.ax + (s.bx - s.ax) * (k / steps), my = s.ay + (s.by - s.ay) * (k / steps);
-        if (this.pointInPoly(mx, my, pts)) { md = Math.min(md, -s.w / 2 - 30); break; }
+        if (this.pointInPoly(mx, my, pts)) { md = Math.min(md, -s.w / 2 - 30 * this.k); break; }
       }
     }
     return md;
@@ -978,12 +979,12 @@ const World = {
         g.strokeStyle = '#5a1f14'; g.lineWidth = 2; g.strokeRect(p.x - 30, p.y - 12, 60, 20);
       }
     }
-    g.font = 'bold 9px Verdana, sans-serif';
+    g.font = 'bold 13px Verdana, sans-serif';
     for (const b of this.buildings) {
       if (!b.hn) continue;
       const xs = b.pts.map(q => q[0]), ys = b.pts.map(q => q[1]);
       const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
-      if (bw * bh < 130) continue;
+      if (bw * bh < 130 * this.k * this.k) continue;
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(255,255,255,0.85)';
       g.strokeText(b.hn, b.cx, b.cy + 3);

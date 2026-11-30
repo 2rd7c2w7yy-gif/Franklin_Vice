@@ -48,13 +48,17 @@ const Render3D = {
     this.scene.add(this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xbfd9ff, 0x3a4a3a, 0.6);
     this.scene.add(this.hemi);
+    this.k3 = (typeof World !== 'undefined' && World.s ? World.s : 0.92) / 0.92;
+    this.worldRoot = new THREE.Group();
+    this.worldRoot.scale.set(1 / this.k3, 1, 1 / this.k3);
+    this.worldRoot.add(this.worldRoot);
     this.buildStatic();
     this.buildParticles();
     this.buildPlayer();
     for (let i = 0; i < 24; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(9, 1.6, 1.6), new THREE.MeshBasicMaterial({ color: 0xffe98a }));
       m.visible = false;
-      this.scene.add(m);
+      this.worldRoot.add(m);
       this.bulletPool.push(m);
     }
     this.available = true;
@@ -84,14 +88,14 @@ const Render3D = {
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(W / 2, 0, H / 2);
-    this.scene.add(ground);
+    this.worldRoot.add(ground);
     const under = new THREE.Mesh(
       new THREE.PlaneGeometry(W * 4, H * 4),
       new THREE.MeshLambertMaterial({ color: 0x77894f })
     );
     under.rotation.x = -Math.PI / 2;
     under.position.set(W / 2, -0.8, H / 2);
-    this.scene.add(under);
+    this.worldRoot.add(under);
 
     this.facadeTexs = [0, 1, 2].map(v => {
       const t = this.makeFacadeTexture(v);
@@ -107,15 +111,15 @@ const Render3D = {
       if (t.fountain) {
         const f = new THREE.Mesh(new THREE.CylinderGeometry(t.r, t.r * 1.1, 7, 18), new THREE.MeshLambertMaterial({ color: 0x5f9fc4 }));
         f.position.set(t.x, 3.5, t.y);
-        this.scene.add(f);
+        this.worldRoot.add(f);
         continue;
       }
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 7, 6), trunkMat);
       trunk.position.set(t.x, 3.5, t.y);
-      this.scene.add(trunk);
+      this.worldRoot.add(trunk);
       const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(t.r, 0), leafMat);
       leaf.position.set(t.x, 7 + t.r * 0.7, t.y);
-      this.scene.add(leaf);
+      this.worldRoot.add(leaf);
     }
 
     const poleMat = new THREE.MeshLambertMaterial({ color: 0x555a62 });
@@ -127,14 +131,14 @@ const Render3D = {
       const pz = it.y;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 26, 6), poleMat);
       pole.position.set(px, 13, pz);
-      this.scene.add(pole);
+      this.worldRoot.add(pole);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(1.8, 8, 6), bulbMat);
       bulb.position.set(px, 26, pz);
-      this.scene.add(bulb);
+      this.worldRoot.add(bulb);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false }));
       glow.scale.set(70, 70, 1);
       glow.position.set(px, 24, pz);
-      this.scene.add(glow);
+      this.worldRoot.add(glow);
       this.lampGlows.push(glow);
     }
 
@@ -165,13 +169,13 @@ const Render3D = {
       const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
       spr.scale.set(64, 16, 1);
       spr.position.set(nx, 22, nz);
-      this.scene.add(spr);
+      this.worldRoot.add(spr);
     }
 
 
   },
   buildBuildings() {
-    if (!this.bldGroup) { this.bldGroup = new THREE.Group(); this.scene.add(this.bldGroup); }
+    if (!this.bldGroup) { this.bldGroup = new THREE.Group(); this.worldRoot.add(this.bldGroup); }
     for (const b of World.buildings) {
       const bxs = b.pts.map(p => p[0]), bys = b.pts.map(p => p[1]);
       const isCal = (b.name || '').includes('California');
@@ -256,7 +260,7 @@ const Render3D = {
         let dx = q[0] - b.pts[bi][0], dy = q[1] - b.pts[bi][1];
         const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
         const ux = dx, uy = dy, nx = -uy, ny = ux;
-        const t = stepM * 0.92;
+        const t = stepM * (typeof World !== 'undefined' ? World.s : 0.92);
         const hTop = h3 - hLow;
         const ys4 = b.pts.slice(0, 4).map(p => p[1]);
         const extY = Math.max(...ys4) - Math.min(...ys4);
@@ -404,7 +408,7 @@ const Render3D = {
       size: 6, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false
     }));
     this.points.frustumCulled = false;
-    this.scene.add(this.points);
+    this.worldRoot.add(this.points);
   },
 
   buildPlayer() {
@@ -422,10 +426,10 @@ const Render3D = {
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.15;
     grp.add(shadow);
-    this.scene.add(grp);
+    this.worldRoot.add(grp);
     this.playerMesh = grp;
     const mark = new THREE.Mesh(new THREE.ConeGeometry(5, 12, 4), new THREE.MeshBasicMaterial({ color: 0xffe63c }));
-    this.scene.add(mark);
+    this.worldRoot.add(mark);
     this.marker = mark;
   },
 
@@ -486,7 +490,7 @@ const Render3D = {
     grp.add(shadow);
     grp.userData = { barRed, barBlue, cone };
     grp.scale.setScalar(0.6);
-    this.scene.add(grp);
+    this.worldRoot.add(grp);
     return grp;
   },
 
@@ -513,7 +517,7 @@ const Render3D = {
     shadow.position.y = 0.15;
     grp.add(shadow);
     grp.scale.setScalar(0.7);
-    this.scene.add(grp);
+    this.worldRoot.add(grp);
     return grp;
   },
 
@@ -564,7 +568,7 @@ const Render3D = {
     shadow.position.y = 0.15;
     grp.add(shadow);
     grp.scale.setScalar(0.6);
-    this.scene.add(grp);
+    this.worldRoot.add(grp);
     return grp;
   },
 
@@ -581,7 +585,7 @@ const Render3D = {
     shadow.position.y = 0.15;
     grp.add(shadow);
     grp.scale.setScalar(0.7);
-    this.scene.add(grp);
+    this.worldRoot.add(grp);
     return grp;
   },
 
@@ -725,9 +729,10 @@ const Render3D = {
       this.camPos.x += (tx - this.camPos.x) * k;
       this.camPos.z += (tz - this.camPos.z) * k;
       this.camPos.y += (eyeH - this.camPos.y) * k;
-      this.camera.position.copy(this.camPos);
+      const K = this.k3 || 1;
+      this.camera.position.set(this.camPos.x / K, this.camPos.y, this.camPos.z / K);
       const pitch = clamp(this.camPitch || 0, -1.25, 1.25);
-      this.camera.lookAt(this.camPos.x + Math.cos(ang) * 30, this.camPos.y + Math.sin(pitch) * 30, this.camPos.z + Math.sin(ang) * 30);
+      this.camera.lookAt(this.camPos.x / K + Math.cos(ang) * 30, this.camPos.y + Math.sin(pitch) * 30, this.camPos.z / K + Math.sin(ang) * 30);
       const fovT = 68 + clamp(sp / CFG.CAR_MAXF, 0, 1) * 14;
       this.fov += (fovT - this.fov) * k;
       if (Math.abs(this.fov - this.camera.fov) > 0.1) { this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
@@ -769,8 +774,9 @@ const Render3D = {
     this.camPos.z += mz;
     this.camPos.y += (height - this.camPos.y) * k;
     if (World.insideSolid(this.camPos.x, this.camPos.z)) { this.camPos.x = ox; this.camPos.z = oz; }
-    this.camera.position.copy(this.camPos);
-    this.camera.lookAt(pe.x + Math.cos(ang) * 30, 10, pe.y + Math.sin(ang) * 30);
+    const K = this.k3 || 1;
+    this.camera.position.set(this.camPos.x / K, this.camPos.y, this.camPos.z / K);
+    this.camera.lookAt(pe.x / K + Math.cos(ang) * 30, 10, pe.y / K + Math.sin(ang) * 30);
     const fovT = 62 + clamp(sp / CFG.CAR_MAXF, 0, 1) * 16;
     this.fov += (fovT - this.fov) * k;
     if (Math.abs(this.fov - this.camera.fov) > 0.1) {

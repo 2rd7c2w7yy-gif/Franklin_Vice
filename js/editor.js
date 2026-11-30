@@ -72,14 +72,16 @@ const Editor = {
     const B = GEO.bbox;
     const midLat = (B[1] + B[3]) / 2 * Math.PI / 180;
     const mLon = 111320 * Math.cos(midLat), mLat = 110540;
-    return { x: 170 + (lon - B[0]) * mLon * 0.92, y: 170 + (B[3] - lat) * mLat * 0.92, mLon, mLat };
+    const WS = (typeof CFG !== 'undefined' && CFG.WORLD_S) || 1.84;
+    return { x: 170 + (lon - B[0]) * mLon * WS, y: 170 + (B[3] - lat) * mLat * WS, mLon, mLat };
   },
 
   toLonLat(x, y) {
     const B = GEO.bbox;
     const midLat = (B[1] + B[3]) / 2 * Math.PI / 180;
     const mLon = 111320 * Math.cos(midLat), mLat = 110540;
-    return [B[0] + (x - 170) / (mLon * 0.92), B[3] - (y - 170) / (mLat * 0.92)];
+    const WS = (typeof CFG !== 'undefined' && CFG.WORLD_S) || 1.84;
+    return [B[0] + (x - 170) / (mLon * WS), B[3] - (y - 170) / (mLat * WS)];
   },
 
   ghHeaders(token) {
@@ -129,7 +131,8 @@ const Editor = {
     const photoUrl = 'photos/' + fname.split('/')[1];
     const wM = f.wM, dM = f.dM, rot = Editor.rot || 0;
     const c = Editor.toWorld(lon, lat);
-    const hw = wM * 0.92 / 2, hd = dM * 0.92 / 2;
+    const WS = (typeof CFG !== 'undefined' && CFG.WORLD_S) || 1.84;
+    const hw = wM * WS / 2, hd = dM * WS / 2;
     const ux = Math.cos(rot), uy = Math.sin(rot), nx = -uy, ny = ux;
     const ring = [
       [c.x + ux * hd + nx * hw, c.y + uy * hd + ny * hw],
@@ -188,7 +191,7 @@ const Editor = {
       if (l > bl) { bl = l; ang = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]); }
     }
     const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
-    return { name: best.b.n || 'OSM-Gebäude', hn: best.b.hn || '', dist: bd, angle: ang, wM: (Math.max(...xs) - Math.min(...xs)) / 0.92, dM: (Math.max(...ys) - Math.min(...ys)) / 0.92, ptsLL: best.b.p };
+    return { name: best.b.n || 'OSM-Gebäude', hn: best.b.hn || '', dist: bd, angle: ang, wM: (Math.max(...xs) - Math.min(...xs)) / ((typeof CFG !== 'undefined' && CFG.WORLD_S) || 1.84), dM: (Math.max(...ys) - Math.min(...ys)) / ((typeof CFG !== 'undefined' && CFG.WORLD_S) || 1.84), ptsLL: best.b.p };
   },
 
   analyze(img, mode) {
