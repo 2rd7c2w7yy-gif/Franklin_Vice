@@ -51,7 +51,7 @@ const Render3D = {
     this.k3 = (typeof World !== 'undefined' && World.s ? World.s : 0.92) / 0.92;
     this.worldRoot = new THREE.Group();
     this.worldRoot.scale.set(1 / this.k3, 1, 1 / this.k3);
-    this.worldRoot.add(this.worldRoot);
+    this.scene.add(this.worldRoot);
     this.buildStatic();
     this.buildParticles();
     this.buildPlayer();
