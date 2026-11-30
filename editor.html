@@ -39,7 +39,7 @@
   <div class="panel">
     <h2>1 · Foto / Screenshot hochladen</h2>
     <div id="drop">📷 Hier klicken oder Datei hineinziehen — Foto des Hauses (am besten mit EXIF-GPS, typischerweise ca. 30° von vorn/oben, sodass Fassade UND Dach sichtbar sind) oder Screenshot aus einer Karten-App (Dachaufsicht)<br>
-      <span class="small">Das Foto selbst wird nicht im Spiel angezeigt und nicht gespeichert — nur abgeleitete Maße, Etagen, Fenster, Farben. Bitte keine Google/Apple-StreetView-Bilder verwenden (ToS).</span>
+      <span class="small">Nur eigene Fotos (keine Google/Apple-StreetView-Bilder — ToS)! Unten kannst du das Foto + das Gebäude ins GitHub-Repo hochladen — dann sehen es ALLE Spieler auf der Karte. Ohne Token bleibt alles lokal in deinem Browser (localStorage). Außerdem werden aus dem Foto Maße, Etagen, Fenster und Farben abgeleitet.</span>
     </div>
     <input type="file" id="file" accept="image/*" style="display:none">
     <div id="info"></div>
@@ -72,6 +72,14 @@
     </div>
     <div style="margin-top:10px">
       <button id="placeBtn" class="green">➜ In der 2D-Karte platzieren &amp; drehen</button>
+      <button id="ghUpload" class="gray">☁️ Foto + Gebäude hochladen (für alle sichtbar)</button>
+      <div id="ghBox" style="margin-top:8px">
+        <span class="small">Upload via GitHub-API (Token wird nur lokal im Browser gespeichert, nie im Repo):</span><br>
+        <input type="password" id="ghToken" placeholder="GitHub-PAT mit repo-Rechten" size="34">
+        <label class="small">lon <input type="text" id="ghLon" size="9"></label>
+        <label class="small">lat <input type="text" id="ghLat" size="9"></label>
+        <span id="ghStatus" class="small"></span>
+      </div>
       <button id="exportBtn">💾 JSON exportieren</button>
       <button id="importBtn" class="gray">📂 JSON importieren</button>
       <input type="file" id="importFile" accept=".json,application/json" style="display:none">

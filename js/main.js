@@ -69,6 +69,20 @@ const Game = {
       else if (e.button === 0) this.mouse.down = false;
     });
     World.build();
+    if (typeof fetch === 'function' && !window.__TEST__) {
+      fetch('photos/manifest.json').then(r => (r.ok ? r.json() : null)).then(data => {
+        try {
+          const edits = (data && Array.isArray(data.edits)) ? data.edits : [];
+          if (edits.length) {
+            World.remoteEdits = edits;
+            World.build();
+            if (typeof World.paint === 'function') World.paint();
+            if (Render3D.available && Render3D.rebuildBuildings) Render3D.rebuildBuildings();
+            this.toast('📷 ' + edits.length + ' Gebäude-Foto(s) aus der Community geladen');
+          }
+        } catch (e) {}
+      }).catch(() => {});
+    }
     this.marker = { x: World.pois.station.x, y: World.pois.station.y, type: 'taxi' };
     this.player = {
       x: World.pois.plaza.x, y: World.pois.plaza.y, angle: -Math.PI / 2,
@@ -1067,6 +1081,7 @@ const Game = {
       if (this._prevCache.size > 10) this._prevCache.clear();
     }
     const cv = this._prevCache.get(key);
+    const pimg = best.facade.photo && typeof FacadeLib !== 'undefined' ? FacadeLib.getPhoto(best.facade.photo) : null;
     let sx = this.mouse.x + 18, sy = this.mouse.y - 200;
     sx = Math.max(4, Math.min(this.vw - 230, sx));
     sy = Math.max(4, Math.min(this.vh - 240, sy));
@@ -1075,7 +1090,12 @@ const Game = {
     g.fillRect(sx - 6, sy - 24, 232, 232);
     g.strokeStyle = 'rgba(125,255,106,0.6)';
     g.strokeRect(sx - 6, sy - 24, 232, 232);
-    g.drawImage(cv, sx, sy, 220, 200);
+    if (pimg) {
+      const ir = pimg.naturalWidth / pimg.naturalHeight, tr = 220 / 200;
+      let dw = 220, dh = 220 / ir;
+      if (dh < 200) { dh = 200; dw = 200 * ir; }
+      g.drawImage(pimg, sx + (220 - dw) / 2, sy + (200 - dh) / 2, dw, dh);
+    } else g.drawImage(cv, sx, sy, 220, 200);
     g.fillStyle = '#7dff6a';
     g.font = 'bold 13px Verdana, sans-serif';
     g.textAlign = 'left';

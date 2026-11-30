@@ -99,136 +99,7 @@ const Render3D = {
       t.repeat.set(1 / 52, 1 / 52);
       return t;
     });
-    for (const b of World.buildings) {
-      const bxs = b.pts.map(p => p[0]), bys = b.pts.map(p => p[1]);
-      const isCal = (b.name || '').includes('California');
-      if (!isCal && (Math.max(...bxs) - Math.min(...bxs)) * (Math.max(...bys) - Math.min(...bys)) < 700) continue;
-      const shape = new THREE.Shape();
-      b.pts.forEach(([x, y], i) => {
-        if (i === 0) shape.moveTo(x, -y);
-        else shape.lineTo(x, -y);
-      });
-      const h3 = isCal ? 9.2 : (b.facade && b.facade.hM ? b.facade.hM : (b.lvl ? 7 + b.lvl * 9 : 20 + (Math.abs((b.cx * 31 + b.cy * 17) | 0) % 48)));
-      const terr = (b.facade && b.facade.terr && b.facade.terr.m > 0 && (b.facade.floors | 0) >= 2) ? b.facade.terr : null;
-      const stepM = isCal ? 2 : (terr ? Math.min(6, terr.m) : 0);
-      const stepH = stepM > 0 ? (isCal ? h3 - 6.3 : Math.max(2.5, h3 / Math.max(2, (b.facade.floors | 0)))) : 0;
-      const hLow = stepM > 0 ? Math.max(2, h3 - stepH) : h3;
-      const hExtr = stepM > 0 ? (isCal ? 6.3 : hLow) : h3;
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: hExtr, bevelEnabled: false, curveSegments: 2 });
-      geo.rotateX(-Math.PI / 2);
-      const tint = new THREE.Color(isCal ? 0xd8c7a3 : (b.facade && b.facade.facade ? b.facade.facade : b.color));
-      const commercial = ['commercial', 'retail', 'office', 'industrial', 'warehouse', 'garage', 'church', 'school', 'hospital'].includes(b.bt);
-      const variant = commercial ? 1 : b.bt === 'apartments' ? 2 : 0;
-      let ftex;
-      if (b.facade && typeof FacadeLib !== 'undefined') {
-        if (!this.customTexCache) this.customTexCache = new Map();
-        const key = JSON.stringify(b.facade);
-        if (!this.customTexCache.has(key)) {
-          const cv = FacadeLib.makeCanvas(b.facade, 128, 256, (b.cx * 13 + b.cy * 7) | 0);
-          const t = new THREE.CanvasTexture(cv);
-          t.wrapS = t.wrapT = THREE.RepeatWrapping;
-          t.repeat.set(1 / Math.max(1, Math.round((Math.max(...bxs) - Math.min(...bxs)) / 52)), 1);
-          this.customTexCache.set(key, t);
-        }
-        ftex = this.customTexCache.get(key);
-      } else {
-        ftex = this.facadeTexs[variant].clone();
-        ftex.needsUpdate = true;
-      }
-      const sideMat = new THREE.MeshLambertMaterial(isCal ? { color: tint } : { map: ftex, color: tint });
-      const capCol = World.roofColor(b);
-      const capMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(capCol) });
-      const mesh = new THREE.Mesh(geo, [capMat, sideMat]);
-      this.scene.add(mesh);
-      if (['gabled', 'prism', 'pyramidal', 'hip', 'round', 'onion'].includes(b.roof)) {
-        const rshape = new THREE.Shape();
-        b.pts.forEach(([x, y], i) => {
-          const px = b.cx + (x - b.cx) * 0.7;
-          const py = b.cy + (y - b.cy) * 0.7;
-          if (i === 0) rshape.moveTo(px, -py);
-          else rshape.lineTo(px, -py);
-        });
-        const rgeo = new THREE.ExtrudeGeometry(rshape, { depth: 8, bevelEnabled: false, curveSegments: 2 });
-        rgeo.rotateX(-Math.PI / 2);
-        const roofMesh = new THREE.Mesh(rgeo, new THREE.MeshLambertMaterial({ color: new THREE.Color(capCol) }));
-        roofMesh.position.y = h3;
-        this.scene.add(roofMesh);
-      }
-      if (stepM > 0) {
-        let bi = 0, bl = 0, bs = 0;
-        for (let i = 0; i < b.pts.length; i++) {
-          const q = b.pts[(i + 1) % b.pts.length];
-          const l = Math.hypot(q[0] - b.pts[i][0], q[1] - b.pts[i][1]);
-          if (l > bl) { bl = l; bi = i; } else if (l > bs) bs = l;
-        }
-        const q = b.pts[(bi + 1) % b.pts.length];
-        let dx = q[0] - b.pts[bi][0], dy = q[1] - b.pts[bi][1];
-        const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-        const ux = dx, uy = dy, nx = -uy, ny = ux;
-        const t = stepM * 0.92;
-        const hTop = h3 - hLow;
-        const ys4 = b.pts.slice(0, 4).map(p => p[1]);
-        const extY = Math.max(...ys4) - Math.min(...ys4);
-        const cyMin = Math.min(...ys4), cyMax = Math.max(...ys4);
-        const shapeU = new THREE.Shape();
-        const sideSel = terr ? terr.sides : 'both';
-        const upPts = b.pts.slice(0, 4).map(p => {
-          let y2 = p[1];
-          if (sideSel === 'both' || sideSel === 'left') y2 = Math.min(y2, cyMax - t);
-          if (sideSel === 'both' || sideSel === 'right') y2 = Math.max(y2, cyMin + t);
-          return [p[0], y2];
-        });
-        let blU = 0;
-        upPts.forEach((p, i) => {
-          const rx = p[0] - b.cx, ry = p[1] - b.cy;
-          blU = Math.max(blU, Math.abs(rx * ux + ry * uy));
-          if (i === 0) shapeU.moveTo(p[0], -p[1]); else shapeU.lineTo(p[0], -p[1]);
-        });
-        blU = Math.max(2, blU * 2);
-        const geoU = new THREE.ExtrudeGeometry(shapeU, { depth: hTop, bevelEnabled: false, curveSegments: 2 });
-        geoU.rotateX(-Math.PI / 2);
-        const upper = new THREE.Mesh(geoU, [capMat, sideMat]);
-        upper.position.y = hLow;
-        this.scene.add(upper);
-        if (isCal) {
-        const tg = new THREE.Group();
-        tg.position.set(b.cx, 0, b.cy);
-        tg.rotation.y = Math.atan2(-dy, dx);
-        const winMat = new THREE.MeshLambertMaterial({ color: 0x27313d });
-        const doorMat = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
-        const wgeo = new THREE.BoxGeometry(1.15, 1.35, 0.14);
-        const wxs = [-bl / 3, 0, bl / 3];
-        const wxsU = [-blU / 3, 0, blU / 3];
-        for (const sgn of [1, -1]) {
-          for (const wy of [1.55, 4.6]) {
-            for (const wx of wxs) {
-              if (wy < 2 && sgn > 0 && wx === 0) continue;
-              const win = new THREE.Mesh(wgeo, winMat);
-              win.position.set(wx, wy, sgn * (bs / 2 + 0.07));
-              tg.add(win);
-            }
-          }
-          for (const wx of wxsU) {
-            const win = new THREE.Mesh(wgeo, winMat);
-            win.position.set(wx, hLow + 1.55, sgn * (bs / 2 - t + 0.07));
-            tg.add(win);
-          }
-          for (const wy of [1.55, 4.6]) {
-            const wside = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 1.15), winMat);
-            wside.position.set(sgn * (bl / 2 + 0.07), wy, 0);
-            tg.add(wside);
-          }
-          const wsideU = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 1.15), winMat);
-          wsideU.position.set(sgn * (blU / 2 + 0.07), hLow + 1.55, 0);
-          tg.add(wsideU);
-        }
-        const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, 0.14), doorMat);
-        door.position.set(0, 1.05, bs / 2 + 0.07);
-        tg.add(door);
-        this.scene.add(tg);
-        }
-      }
-    }
+    this.buildBuildings();
 
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4a2f });
     const leafMat = new THREE.MeshLambertMaterial({ color: 0x3e7d3a });
@@ -296,6 +167,167 @@ const Render3D = {
       spr.position.set(nx, 22, nz);
       this.scene.add(spr);
     }
+
+
+  },
+  buildBuildings() {
+    if (!this.bldGroup) { this.bldGroup = new THREE.Group(); this.scene.add(this.bldGroup); }
+    for (const b of World.buildings) {
+      const bxs = b.pts.map(p => p[0]), bys = b.pts.map(p => p[1]);
+      const isCal = (b.name || '').includes('California');
+      if (!isCal && (Math.max(...bxs) - Math.min(...bxs)) * (Math.max(...bys) - Math.min(...bys)) < 700) continue;
+      const shape = new THREE.Shape();
+      b.pts.forEach(([x, y], i) => {
+        if (i === 0) shape.moveTo(x, -y);
+        else shape.lineTo(x, -y);
+      });
+      const h3 = isCal ? 9.2 : (b.facade && b.facade.hM ? b.facade.hM : (b.lvl ? 7 + b.lvl * 9 : 20 + (Math.abs((b.cx * 31 + b.cy * 17) | 0) % 48)));
+      const terr = (b.facade && b.facade.terr && b.facade.terr.m > 0 && (b.facade.floors | 0) >= 2) ? b.facade.terr : null;
+      const stepM = isCal ? 2 : (terr ? Math.min(6, terr.m) : 0);
+      const stepH = stepM > 0 ? (isCal ? h3 - 6.3 : Math.max(2.5, h3 / Math.max(2, (b.facade.floors | 0)))) : 0;
+      const hLow = stepM > 0 ? Math.max(2, h3 - stepH) : h3;
+      const hExtr = stepM > 0 ? (isCal ? 6.3 : hLow) : h3;
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: hExtr, bevelEnabled: false, curveSegments: 2 });
+      geo.rotateX(-Math.PI / 2);
+      const hasPhoto = !!(b.facade && b.facade.photo);
+      const tint = new THREE.Color(hasPhoto ? 0xffffff : (isCal ? 0xd8c7a3 : (b.facade && b.facade.facade ? b.facade.facade : b.color)));
+      const commercial = ['commercial', 'retail', 'office', 'industrial', 'warehouse', 'garage', 'church', 'school', 'hospital'].includes(b.bt);
+      const variant = commercial ? 1 : b.bt === 'apartments' ? 2 : 0;
+      let ftex;
+      if (hasPhoto) {
+        if (!this.photoTexCache) this.photoTexCache = new Map();
+        const ps = b.facade.photo;
+        let key = 0;
+        for (let i = 0; i < ps.length; i += 509) key = (key * 31 + ps.charCodeAt(i)) | 0;
+        key = 'ph' + key;
+        let pt = this.photoTexCache.get(key);
+        if (!pt) {
+          const img = new Image();
+          pt = new THREE.Texture(img);
+          pt.wrapS = pt.wrapT = THREE.RepeatWrapping;
+          pt.repeat.set(1 / Math.max(1, Math.round((Math.max(...bxs) - Math.min(...bxs)) / 52)), 1);
+          img.onload = () => { pt.needsUpdate = true; };
+          img.src = ps;
+          this.photoTexCache.set(key, pt);
+        }
+        ftex = pt;
+      } else if (b.facade && typeof FacadeLib !== 'undefined') {
+        if (!this.customTexCache) this.customTexCache = new Map();
+        const key = JSON.stringify(b.facade);
+        if (!this.customTexCache.has(key)) {
+          const cv = FacadeLib.makeCanvas(b.facade, 128, 256, (b.cx * 13 + b.cy * 7) | 0);
+          const t = new THREE.CanvasTexture(cv);
+          t.wrapS = t.wrapT = THREE.RepeatWrapping;
+          t.repeat.set(1 / Math.max(1, Math.round((Math.max(...bxs) - Math.min(...bxs)) / 52)), 1);
+          this.customTexCache.set(key, t);
+        }
+        ftex = this.customTexCache.get(key);
+      } else {
+        ftex = this.facadeTexs[variant].clone();
+        ftex.needsUpdate = true;
+      }
+      const sideMat = new THREE.MeshLambertMaterial(isCal ? { color: tint } : { map: ftex, color: tint });
+      const capCol = World.roofColor(b);
+      const capMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(capCol) });
+      const mesh = new THREE.Mesh(geo, [capMat, sideMat]);
+      this.bldGroup.add(mesh);
+      if (['gabled', 'prism', 'pyramidal', 'hip', 'round', 'onion'].includes(b.roof)) {
+        const rshape = new THREE.Shape();
+        b.pts.forEach(([x, y], i) => {
+          const px = b.cx + (x - b.cx) * 0.7;
+          const py = b.cy + (y - b.cy) * 0.7;
+          if (i === 0) rshape.moveTo(px, -py);
+          else rshape.lineTo(px, -py);
+        });
+        const rgeo = new THREE.ExtrudeGeometry(rshape, { depth: 8, bevelEnabled: false, curveSegments: 2 });
+        rgeo.rotateX(-Math.PI / 2);
+        const roofMesh = new THREE.Mesh(rgeo, new THREE.MeshLambertMaterial({ color: new THREE.Color(capCol) }));
+        roofMesh.position.y = h3;
+        this.bldGroup.add(roofMesh);
+      }
+      if (stepM > 0) {
+        let bi = 0, bl = 0, bs = 0;
+        for (let i = 0; i < b.pts.length; i++) {
+          const q = b.pts[(i + 1) % b.pts.length];
+          const l = Math.hypot(q[0] - b.pts[i][0], q[1] - b.pts[i][1]);
+          if (l > bl) { bl = l; bi = i; } else if (l > bs) bs = l;
+        }
+        const q = b.pts[(bi + 1) % b.pts.length];
+        let dx = q[0] - b.pts[bi][0], dy = q[1] - b.pts[bi][1];
+        const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+        const ux = dx, uy = dy, nx = -uy, ny = ux;
+        const t = stepM * 0.92;
+        const hTop = h3 - hLow;
+        const ys4 = b.pts.slice(0, 4).map(p => p[1]);
+        const extY = Math.max(...ys4) - Math.min(...ys4);
+        const cyMin = Math.min(...ys4), cyMax = Math.max(...ys4);
+        const shapeU = new THREE.Shape();
+        const sideSel = terr ? terr.sides : 'both';
+        const upPts = b.pts.slice(0, 4).map(p => {
+          let y2 = p[1];
+          if (sideSel === 'both' || sideSel === 'left') y2 = Math.min(y2, cyMax - t);
+          if (sideSel === 'both' || sideSel === 'right') y2 = Math.max(y2, cyMin + t);
+          return [p[0], y2];
+        });
+        let blU = 0;
+        upPts.forEach((p, i) => {
+          const rx = p[0] - b.cx, ry = p[1] - b.cy;
+          blU = Math.max(blU, Math.abs(rx * ux + ry * uy));
+          if (i === 0) shapeU.moveTo(p[0], -p[1]); else shapeU.lineTo(p[0], -p[1]);
+        });
+        blU = Math.max(2, blU * 2);
+        const geoU = new THREE.ExtrudeGeometry(shapeU, { depth: hTop, bevelEnabled: false, curveSegments: 2 });
+        geoU.rotateX(-Math.PI / 2);
+        const upper = new THREE.Mesh(geoU, [capMat, sideMat]);
+        upper.position.y = hLow;
+        this.bldGroup.add(upper);
+        if (isCal) {
+        const tg = new THREE.Group();
+        tg.position.set(b.cx, 0, b.cy);
+        tg.rotation.y = Math.atan2(-dy, dx);
+        const winMat = new THREE.MeshLambertMaterial({ color: 0x27313d });
+        const doorMat = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
+        const wgeo = new THREE.BoxGeometry(1.15, 1.35, 0.14);
+        const wxs = [-bl / 3, 0, bl / 3];
+        const wxsU = [-blU / 3, 0, blU / 3];
+        for (const sgn of [1, -1]) {
+          for (const wy of [1.55, 4.6]) {
+            for (const wx of wxs) {
+              if (wy < 2 && sgn > 0 && wx === 0) continue;
+              const win = new THREE.Mesh(wgeo, winMat);
+              win.position.set(wx, wy, sgn * (bs / 2 + 0.07));
+              tg.add(win);
+            }
+          }
+          for (const wx of wxsU) {
+            const win = new THREE.Mesh(wgeo, winMat);
+            win.position.set(wx, hLow + 1.55, sgn * (bs / 2 - t + 0.07));
+            tg.add(win);
+          }
+          for (const wy of [1.55, 4.6]) {
+            const wside = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 1.15), winMat);
+            wside.position.set(sgn * (bl / 2 + 0.07), wy, 0);
+            tg.add(wside);
+          }
+          const wsideU = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 1.15), winMat);
+          wsideU.position.set(sgn * (blU / 2 + 0.07), hLow + 1.55, 0);
+          tg.add(wsideU);
+        }
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, 0.14), doorMat);
+        door.position.set(0, 1.05, bs / 2 + 0.07);
+        tg.add(door);
+        this.bldGroup.add(tg);
+        }
+      }
+    }
+  },
+
+  rebuildBuildings() {
+    if (!this.bldGroup) return;
+    while (this.bldGroup.children.length) this.bldGroup.remove(this.bldGroup.children[0]);
+    this.customTexCache = new Map();
+    if (this.photoTexCache) this.photoTexCache = new Map();
+    this.buildBuildings();
   },
 
   nearestRoadWorld(x, y) {

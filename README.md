@@ -169,7 +169,7 @@ Auf dem **Titelbildschirm** gibt es den Button **„🛠 GEBÄUDE-EDITOR“** (o
 Ablauf:
 
 1. **Foto/Screenshot hochladen** (eigenes Foto mit EXIF-GPS oder Screenshot aus einer Karten-App als Dachaufsicht).
-   Das Foto selbst wird **nicht im Spiel angezeigt und nicht gespeichert** — nur abgeleitete Werte
+   Das Foto kann optional hochgeladen & geteilt werden (s. u.); lokal bleibt es im Browser-Speicher — außerdem werden nur abgeleitete Werte
    (Etagen, Fenster, Türen, Fassaden-/Dachfarbe, Maße). Bitte keine Google/Apple-StreetView-Bilder verwenden (ToS).
 2. **Analyse** (nicht vorlagenbasiert, sondern **einzeln pro Öffnung**): Das Modul liest EXIF-GPS (eigener Parser) und analysiert
    Schrägfotos (typisch ca. 30° von vorn/oben, Fassade UND Dach sichtbar). Per Kantenerkennung (Sobel) werden Gebäudetop und
@@ -221,7 +221,10 @@ sichere Standardwerte zurück.
 
 ## Referenz-Fotos aus Franklin (ohne Anzeige im Spiel)
 
-Fotos aus Franklin (eigene, mit EXIF-GPS) werden **nicht im Spiel angezeigt**.
+Eigene Fotos (mit EXIF-GPS) können über den Editor **ins Repo hochgeladen und mit allen Spielern geteilt** werden
+   (`photos/` + `photos/manifest.json`, Upload via GitHub-API mit eigenem PAT — der Token bleibt lokal im Browser).
+   Nur eigene Aufnahmen — **keine Google/Apple-StreetView-Bilder (ToS)**. Das Spiel lädt `photos/manifest.json` beim Start,
+   zeigt die Fotos als Fassadentextur in 3D und in der 2D-Hover-Vorschau. Ohne Token/Upload bleiben Gebäude lokal (localStorage).
 Sie dienen als Vorlage: `node tools/build_photos.js` liest GPS + Blickrichtung
 und schreibt `photos/photos.json` (Foto → nächstgelegenes Gebäude). Anhand der
 Fotos werden dann die Gebäude-Polygone in `js/geodata.js` angepasst, damit

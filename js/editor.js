@@ -75,6 +75,100 @@ const Editor = {
     return { x: 170 + (lon - B[0]) * mLon * 0.92, y: 170 + (B[3] - lat) * mLat * 0.92, mLon, mLat };
   },
 
+  toLonLat(x, y) {
+    const B = GEO.bbox;
+    const midLat = (B[1] + B[3]) / 2 * Math.PI / 180;
+    const mLon = 111320 * Math.cos(midLat), mLat = 110540;
+    return [B[0] + (x - 170) / (mLon * 0.92), B[3] - (y - 170) / (mLat * 0.92)];
+  },
+
+  ghHeaders(token) {
+    return { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' };
+  },
+
+  async ghUpload() {
+    const st = document.getElementById('ghStatus');
+    const say = (t) => { st.textContent = t; };
+    if (!Editor.img) { say('Erst ein Foto laden.'); return; }
+    let token = (document.getElementById('ghToken').value || '').trim();
+    if (!token) { try { token = (localStorage.getItem('fve_gh_token') || '').trim(); } catch (e) {} }
+    if (!token) { say('Bitte GitHub-PAT (repo-Rechte) eingeben — wird nur lokal gespeichert.'); return; }
+    try { localStorage.setItem('fve_gh_token', token); } catch (e) {}
+    const f = Editor.currentParams();
+    let lon = parseFloat(document.getElementById('ghLon').value);
+    let lat = parseFloat(document.getElementById('ghLat').value);
+    if (!isFinite(lon) || !isFinite(lat)) {
+      if (Editor.exif && Editor.exif.lon != null) { lon = Editor.exif.lon; lat = Editor.exif.lat; }
+    }
+    if (!isFinite(lon) || !isFinite(lat)) { say('Keine Position: EXIF-GPS fehlt — bitte lon/lat eingeben (z. B. aus Karten-App).'); return; }
+    const repo = '2rd7c2w7yy-gif/Franklin_Vice';
+    const branch = 'vibe/franklin-vice-2b62db';
+    const api = 'https://api.github.com/repos/' + repo + '/contents/';
+    say('Foto skalieren …');
+    const m = Math.min(1, 900 / Math.max(Editor.img.width, Editor.img.height));
+    const pc = document.createElement('canvas');
+    pc.width = Math.max(1, Math.round(Editor.img.width * m));
+    pc.height = Math.max(1, Math.round(Editor.img.height * m));
+    pc.getContext('2d').drawImage(Editor.img, 0, 0, pc.width, pc.height);
+    const dataUrl = pc.toDataURL('image/jpeg', 0.8);
+    const b64 = dataUrl.split(',')[1];
+    let h = 0;
+    for (let i = 0; i < b64.length; i += 1021) h = (h * 31 + b64.charCodeAt(i)) | 0;
+    const fname = 'photos/fve_' + (h >>> 0).toString(36) + '_' + Date.now().toString(36) + '.jpg';
+    say('Foto hochladen (' + Math.round(b64.length * 3 / 4 / 1024) + ' KB) …');
+    const up = await fetch(api + fname + '?ref=' + branch, {
+      method: 'PUT', headers: Editor.ghHeaders(token),
+      body: JSON.stringify({ message: 'Foto: ' + (document.getElementById('pName').value || 'Gebäude') + ' (' + lon.toFixed(6) + ',' + lat.toFixed(6) + ')', content: b64, branch })
+    });
+    if (!up.ok) {
+      let msg = up.status + '';
+      try { const j = await up.json(); msg += ' ' + (j.message || ''); } catch (e) {}
+      say('Upload fehlgeschlagen: ' + msg + ' (Token-Rechte prüfen: contents:write auf ' + branch + ')');
+      return;
+    }
+    const photoUrl = 'photos/' + fname.split('/')[1];
+    const wM = f.wM, dM = f.dM, rot = Editor.rot || 0;
+    const c = Editor.toWorld(lon, lat);
+    const hw = wM * 0.92 / 2, hd = dM * 0.92 / 2;
+    const ux = Math.cos(rot), uy = Math.sin(rot), nx = -uy, ny = ux;
+    const ring = [
+      [c.x + ux * hd + nx * hw, c.y + uy * hd + ny * hw],
+      [c.x + ux * hd - nx * hw, c.y + uy * hd - ny * hw],
+      [c.x - ux * hd - nx * hw, c.y - uy * hd - ny * hw],
+      [c.x - ux * hd + nx * hw, c.y - uy * hd + ny * hw]
+    ].map(q => Editor.toLonLat(q[0], q[1]));
+    ring.push(ring[0].slice());
+    const facade = Object.assign({}, f, { photo: photoUrl });
+    const rec = { p: ring, n: document.getElementById('pName').value || 'Eigenes Gebäude', lvl: 0, roof: ['flat', 'gabled', 'hip', 'pyramidal'].includes(f.roofShape) ? f.roofShape : 'flat', bt: 'yes', facade };
+    say('Manifest aktualisieren …');
+    const mfPath = 'photos/manifest.json';
+    const g = await fetch(api + mfPath + '?ref=' + branch, { headers: Editor.ghHeaders(token) });
+    let manifest = { version: 1, edits: [] }, sha = null;
+    if (g.ok) {
+      const j = await g.json();
+      sha = j.sha;
+      try { manifest = JSON.parse(atob(j.content.replace(/\n/g, ''))); } catch (e) {}
+      if (!manifest || !Array.isArray(manifest.edits)) manifest = { version: 1, edits: [] };
+    }
+    manifest.edits = manifest.edits.filter(e => e && e.facade && e.facade.photo !== photoUrl);
+    manifest.edits.push(rec);
+    const mfB64 = btoa(unescape(encodeURIComponent(JSON.stringify(manifest, null, 1))));
+    const put = await fetch(api + mfPath, {
+      method: 'PUT', headers: Editor.ghHeaders(token),
+      body: JSON.stringify({ message: 'manifest: +' + rec.n, content: mfB64, branch, ...(sha ? { sha } : {}) })
+    });
+    if (!put.ok) { let msg = put.status + ''; try { const j = await put.json(); msg += ' ' + (j.message || ''); } catch (e) {} say('Manifest-Update fehlgeschlagen: ' + msg); return; }
+    f.photo = photoUrl;
+    Editor.params = f;
+    try {
+      const pend = { name: rec.n, facade: f, rot, lon, lat, osmName: Editor.osm ? Editor.osm.name : null };
+      localStorage.setItem('fve_pending', JSON.stringify(pend));
+    } catch (e) {}
+    Editor.refreshPreview();
+    say('✅ Hochgeladen: ' + photoUrl + ' — alle Spieler sehen das Gebäude inkl. Foto (Pages-Deploy dauert ~1 min). Du wirst lokal platziert.');
+    setTimeout(() => { try { location.href = 'index.html?edit=1&mode=2d'; } catch (e) {} }, 1200);
+  },
+
   osmNearest(lon, lat) {
     const p = Editor.toWorld(lon, lat);
     let best = null, bd = 1e9;
@@ -544,6 +638,7 @@ const Editor = {
       bWidthPx: (Editor.params && Editor.params.bWidthPx) || 0,
       roofDepthPx: (Editor.params && Editor.params.roofDepthPx) || 0,
       openings: (Editor.params && Editor.params.openings) || null,
+      photo: (Editor.params && Editor.params.photo) || null,
       camAngle: Math.max(10, Math.min(80, parseFloat(document.getElementById('pAngle').value) || 30)),
       terr: (() => {
         const ts = document.getElementById('pTerr').value;
@@ -619,6 +714,10 @@ const Editor = {
     const rd = new FileReader();
     rd.onload = () => {
       Editor.exif = Editor.readExif(rd.result);
+      if (Editor.exif && Editor.exif.lon != null) {
+        document.getElementById('ghLon').value = Editor.exif.lon.toFixed(6);
+        document.getElementById('ghLat').value = Editor.exif.lat.toFixed(6);
+      }
       const img = new Image();
       img.onload = () => {
         Editor.img = img;
@@ -729,6 +828,8 @@ const Editor = {
       localStorage.setItem('fve_pending', JSON.stringify(pend));
       location.href = 'index.html?edit=1&mode=2d';
     };
+    document.getElementById('ghUpload').onclick = () => { Editor.ghUpload(); };
+    try { const t0 = localStorage.getItem('fve_gh_token'); if (t0) document.getElementById('ghToken').value = t0; } catch (e) {}
     document.getElementById('exportBtn').onclick = () => {
       const data = JSON.stringify({ fve_edits: Editor.getEdits(), pending: (() => { try { return JSON.parse(localStorage.getItem('fve_pending') || 'null'); } catch (e) { return null; } })() }, null, 1);
       const blob = new Blob([data], { type: 'application/json' });

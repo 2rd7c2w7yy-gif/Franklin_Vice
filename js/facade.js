@@ -1,4 +1,18 @@
 const FacadeLib = {
+  _photoCache: null,
+
+  getPhoto(src) {
+    if (typeof Image === 'undefined') return null;
+    if (!this._photoCache) this._photoCache = new Map();
+    let img = this._photoCache.get(src);
+    if (!img) {
+      img = new Image();
+      img.src = src;
+      this._photoCache.set(src, img);
+    }
+    return (img.complete && img.naturalWidth > 0) ? img : null;
+  },
+
   shade(hex, amt) {
     const n = parseInt(hex.replace('#', ''), 16);
     let r = (n >> 16) + amt, g = ((n >> 8) & 255) + amt, b = (n & 255) + amt;
@@ -149,10 +163,15 @@ const FacadeLib = {
       g.fillStyle = 'rgba(0,0,0,0.25)';
       g.fillRect(x - 4, y + 4, w + 8, 2);
     }
-    g.save();
-    g.translate(x, y);
-    FacadeLib.drawTexture(g, f, w, h, seed);
-    g.restore();
+    const pimg = f.photo ? FacadeLib.getPhoto(f.photo) : null;
+    if (pimg) {
+      g.drawImage(pimg, x, y, w, h);
+    } else {
+      g.save();
+      g.translate(x, y);
+      FacadeLib.drawTexture(g, f, w, h, seed);
+      g.restore();
+    }
     const ts = (f.terr && f.terr.m > 0 && floors >= 2 && f.wM) ? FacadeLib.terrStrips({ fillStyle: '', fillRect() {} }, f, w, h) : null;
     if (ts) {
       g.fillStyle = FacadeLib.shade(f.roofColor || '#8a8a8a', 40);

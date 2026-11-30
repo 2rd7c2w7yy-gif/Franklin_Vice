@@ -92,6 +92,12 @@ const World = {
   },
 
   build() {
+    this.roadWays = []; this.nodeMap = new Map(); this.nodePos = new Map();
+    this.railWays = []; this.railNodeMap = new Map(); this.railNodePos = new Map();
+    this.greens = []; this.buildings = []; this.trees = []; this.pois = {};
+    this.lampNodes = []; this.driveWays = []; this.bikeWays = []; this.mainWays = [];
+    this.collHash = new Map(); this.segHash = new Map(); this.labelCanvas = null;
+    if (!this._geoBase) this._geoBase = GEO.buildings;
     this.bbox = GEO.bbox;
     const midLat = (this.bbox[1] + this.bbox[3]) / 2 * Math.PI / 180;
     this.mPerDegLon = 111320 * Math.cos(midLat);
@@ -167,7 +173,11 @@ const World = {
         if (Array.isArray(raw)) customB = raw.filter(b => b && Array.isArray(b.p) && b.p.length >= 3 && b.p.every(q => Array.isArray(q) && q.length >= 2));
       }
     } catch (e) { customB = []; }
-    if (customB.length) GEO.buildings = GEO.buildings.concat(customB);
+    try {
+      const rem = this.remoteEdits || [];
+      if (Array.isArray(rem)) customB = customB.concat(rem.filter(b => b && Array.isArray(b.p) && b.p.length >= 3 && b.p.every(q => Array.isArray(q) && q.length === 2 && isFinite(q[0]) && isFinite(q[1]))));
+    } catch (e) {}
+    GEO.buildings = customB.length ? this._geoBase.concat(customB) : this._geoBase;
 
     for (const bd of GEO.buildings) {
       let pts = bd.p.map(([lon, lat]) => {
