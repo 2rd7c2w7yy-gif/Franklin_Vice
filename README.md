@@ -44,6 +44,7 @@ Es ist eine statische Web-App ohne Build-Schritt und ohne Abhängigkeiten:
 
 ## Features
 
+- **Hausnummern**: 579 Gebäude tragen ihre echte OSM-Hausnummer (`addr:housenumber`), in der 2D-Karte als Zahl auf dem Dach beschriftet; Lookup per `World.byHn(nr, straße)` — damit lassen sich Fotos per Hausnummer einem Gebäude zuordnen (Editor übernimmt Nr. automatisch, wenn EXIF-GPS/OSM passt)
 - Offene Welt mit der **echten Straßenkarte des Stadtteils Franklin (Mannheim-Käfertal)** aus
   OpenStreetMap — Ausschnitt **vom Alter Postweg (Westen) bis zur Bensheimer Straße (Süden)**,
   östlich bis Columbusstraße, nördlich bis Käfertaler Wald

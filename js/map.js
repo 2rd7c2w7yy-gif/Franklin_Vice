@@ -198,7 +198,7 @@ const World = {
       const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
       const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
       const col = CFG.PALETTE.building[Math.abs((cx * 13 + cy * 7) | 0) % CFG.PALETTE.building.length];
-      this.buildings.push({ pts, cpts, color: col, cx, cy, name: bd.n || '', lvl: bd.lvl || 0, roof: bd.roof || '', bt: bd.bt || 'yes', facade: bd.facade || null });
+      this.buildings.push({ pts, cpts, color: col, cx, cy, name: bd.n || '', hn: bd.hn || '', lvl: bd.lvl || 0, roof: bd.roof || '', bt: bd.bt || 'yes', facade: bd.facade || null });
     }
 
     let treeBudget = 420;
@@ -978,7 +978,30 @@ const World = {
         g.strokeStyle = '#5a1f14'; g.lineWidth = 2; g.strokeRect(p.x - 30, p.y - 12, 60, 20);
       }
     }
+    g.font = 'bold 9px Verdana, sans-serif';
+    for (const b of this.buildings) {
+      if (!b.hn) continue;
+      const xs = b.pts.map(q => q[0]), ys = b.pts.map(q => q[1]);
+      const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+      if (bw * bh < 130) continue;
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(255,255,255,0.85)';
+      g.strokeText(b.hn, b.cx, b.cy + 3);
+      g.fillStyle = 'rgba(20,20,30,0.9)';
+      g.fillText(b.hn, b.cx, b.cy + 3);
     }
+    }
+  },
+
+  byHn(hn, street) {
+    hn = String(hn).trim();
+    const list = this.buildings.filter(b => b.hn === hn);
+    if (street) {
+      const sl = street.toLowerCase();
+      const hit = list.filter(b => (b.name || '').toLowerCase().includes(sl));
+      if (hit.length) return hit;
+    }
+    return list;
   },
 
   strokeWay(g, w) {

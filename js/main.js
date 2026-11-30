@@ -968,7 +968,7 @@ const Game = {
     const pts = this.editGhostPts(ep);
     const ll = pts.map(q => World.toLonLat(q[0], q[1]));
     ll.push(ll[0].slice());
-    const rec = { p: ll, n: ep.name || 'Eigenes Gebäude', lvl: 0, roof: ['flat', 'gabled', 'hip', 'pyramidal'].includes(ep.facade.roofShape) ? ep.facade.roofShape : 'flat', bt: 'yes', facade: ep.facade };
+    const rec = { p: ll, n: ep.name || 'Eigenes Gebäude', hn: ep.hn || '', lvl: 0, roof: ['flat', 'gabled', 'hip', 'pyramidal'].includes(ep.facade.roofShape) ? ep.facade.roofShape : 'flat', bt: 'yes', facade: ep.facade };
     let edits = [];
     try { edits = JSON.parse(localStorage.getItem('fve_edits') || '[]') || []; } catch (e) {}
     if (!Array.isArray(edits)) edits = [];
@@ -1054,7 +1054,7 @@ const Game = {
     g.fillStyle = 'rgba(0,0,0,0.6)';
     g.fillRect(vw / 2 - 330, vh - 92, 660, 76);
     g.fillStyle = '#fff';
-    g.fillText('🛠 ' + (ep.name || 'Eigenes Gebäude') + ' — ' + (ep.facade.wM | 0) + '×' + (ep.facade.dM | 0) + ' m, ' + Math.round(ep.rot * 180 / Math.PI) + '°' + (ep.osmName ? ' · OSM: ' + ep.osmName : ''), vw / 2, vh - 68);
+    g.fillText('🛠 ' + (ep.name || 'Eigenes Gebäude') + (ep.hn ? ' (Nr. ' + ep.hn + ')' : '') + ' — ' + (ep.facade.wM | 0) + '×' + (ep.facade.dM | 0) + ' m, ' + Math.round(ep.rot * 180 / Math.PI) + '°' + (ep.osmName ? ' · OSM: ' + ep.osmName : ''), vw / 2, vh - 68);
     g.fillStyle = cl >= 0.5 ? '#7dff6a' : '#ff8080';
     g.fillText('Maus = Position · Q/E = drehen (Shift = 1°) · Enter = speichern · Esc = abbrechen · Abstand zur Straße: ' + cl.toFixed(1) + ' px', vw / 2, vh - 44);
   },
@@ -1099,7 +1099,7 @@ const Game = {
     g.fillStyle = '#7dff6a';
     g.font = 'bold 13px Verdana, sans-serif';
     g.textAlign = 'left';
-    g.fillText(best.name || 'Eigenes Gebäude', sx, sy - 9);
+    g.fillText((best.hn ? 'Nr. ' + best.hn + ' · ' : '') + (best.name || 'Eigenes Gebäude'), sx, sy - 9);
   },
 
   drawOverlays(g) {

@@ -139,7 +139,7 @@ const Editor = {
     ].map(q => Editor.toLonLat(q[0], q[1]));
     ring.push(ring[0].slice());
     const facade = Object.assign({}, f, { photo: photoUrl });
-    const rec = { p: ring, n: document.getElementById('pName').value || 'Eigenes Gebäude', lvl: 0, roof: ['flat', 'gabled', 'hip', 'pyramidal'].includes(f.roofShape) ? f.roofShape : 'flat', bt: 'yes', facade };
+    const rec = { p: ring, n: document.getElementById('pName').value || 'Eigenes Gebäude', hn: (Editor.osm && Editor.osm.hn) || '', lvl: 0, roof: ['flat', 'gabled', 'hip', 'pyramidal'].includes(f.roofShape) ? f.roofShape : 'flat', bt: 'yes', facade };
     say('Manifest aktualisieren …');
     const mfPath = 'photos/manifest.json';
     const g = await fetch(api + mfPath + '?ref=' + branch, { headers: Editor.ghHeaders(token) });
@@ -161,7 +161,7 @@ const Editor = {
     f.photo = photoUrl;
     Editor.params = f;
     try {
-      const pend = { name: rec.n, facade: f, rot, lon, lat, osmName: Editor.osm ? Editor.osm.name : null };
+      const pend = { name: rec.n, facade: f, rot, lon, lat, osmName: Editor.osm ? Editor.osm.name : null, hn: Editor.osm && Editor.osm.hn ? Editor.osm.hn : null };
       localStorage.setItem('fve_pending', JSON.stringify(pend));
     } catch (e) {}
     Editor.refreshPreview();
@@ -188,7 +188,7 @@ const Editor = {
       if (l > bl) { bl = l; ang = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]); }
     }
     const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
-    return { name: best.b.n || 'OSM-Gebäude', dist: bd, angle: ang, wM: (Math.max(...xs) - Math.min(...xs)) / 0.92, dM: (Math.max(...ys) - Math.min(...ys)) / 0.92, ptsLL: best.b.p };
+    return { name: best.b.n || 'OSM-Gebäude', hn: best.b.hn || '', dist: bd, angle: ang, wM: (Math.max(...xs) - Math.min(...xs)) / 0.92, dM: (Math.max(...ys) - Math.min(...ys)) / 0.92, ptsLL: best.b.p };
   },
 
   analyze(img, mode) {
@@ -823,7 +823,8 @@ const Editor = {
         rot: Editor.rot || 0,
         lon: Editor.exif && Editor.exif.lon != null ? Editor.exif.lon : null,
         lat: Editor.exif && Editor.exif.lat != null ? Editor.exif.lat : null,
-        osmName: Editor.osm ? Editor.osm.name : null
+        osmName: Editor.osm ? Editor.osm.name : null,
+        hn: Editor.osm && Editor.osm.hn ? Editor.osm.hn : null
       };
       localStorage.setItem('fve_pending', JSON.stringify(pend));
       location.href = 'index.html?edit=1&mode=2d';
