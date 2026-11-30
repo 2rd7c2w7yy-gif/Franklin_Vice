@@ -260,6 +260,29 @@ nach der Bewegungs&Lage-Berechtigung („Erlauben“). HUD zeigt rechts unten de
 Status („NEIGUNG“, grün = aktiv mit β/γ-Werten, grau = wartet, rot = aus) — ohne
 Berechtigung: 1 Finger ziehen = Joystick, 2 Finger = schießen.
 
+## iOS: Bewegungssensoren freigeben (Neigungssteuerung)
+
+Damit die Neigungssteuerung auf dem iPhone funktioniert, muessen zwei Dinge
+erfuellt sein:
+
+1. **Geräteweiter Schalter:** Einstellungen → Datenschutz & Sicherheit → Bewegung &
+   Fitness → Schalter „Bewegung & Fitness“ (bzw. „Fitness-Tracking“) muss AN (grün)
+   sein. Sonst liefern die Sensoren gar keine Daten. (Ab iOS 27.2 Beta gibt es dort
+   zusaetzlich „Restrict Motion Data“ — Safari darf dort nicht eingeschränkt sein.)
+2. **Safari/Website-Berechtigung:** Beim ersten Tippen im Spiel fragt iOS pro Website
+   („... möchte auf Bewegung und Orientierung zugreifen“ → „Erlauben“). Wurde einmal
+   „Nicht erlauben“ getippt, merkt sich Safari das — zurücksetzen z. B. über
+   Einstellungen → Apps → Safari → Verlauf und Websitedaten löschen (Achtung: löscht
+   auch localStorage, also lokal gespeicherte eigene Gebäude!) oder pro Website in
+   Safari über das „aA“-Symbol in der Adresszeile → Website-Einstellungen →
+   Berechtigungen. Auch das funktioniert fuer die Home-Bildschirm-Web-App, da die
+   Berechtigung an die Website (github.io) gebunden ist.
+
+Kontrolle: HUD-Anzeige „NEIGUNG“ rechts unten (grün = aktiv, grau = wartet auf
+Sensordaten, rot = keine Berechtigung) oder Testseite
+https://testyourdevices.com/de/gyroskop-test/ in Safari öffnen, „Erlauben“ tippen
+und das Handy kippen — ändern sich die Werte, funktionieren Sensor + Berechtigung.
+
 ## Technik
 
 HTML5 Canvas (2D) + WebGL via **Three.js r149** (MIT-Lizenz, lokal vendored in
