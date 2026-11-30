@@ -226,7 +226,7 @@ const Render3D = {
         ftex = this.facadeTexs[variant].clone();
         ftex.needsUpdate = true;
       }
-      const sideMat = new THREE.MeshLambertMaterial(isCal ? { color: tint } : { map: ftex, color: tint });
+      const sideMat = new THREE.MeshLambertMaterial((isCal && !hasPhoto) ? { color: tint } : { map: ftex, color: tint });
       const capCol = World.roofColor(b);
       const capMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(capCol) });
       const mesh = new THREE.Mesh(geo, [capMat, sideMat]);
@@ -281,7 +281,7 @@ const Render3D = {
         const upper = new THREE.Mesh(geoU, [capMat, sideMat]);
         upper.position.y = hLow;
         this.bldGroup.add(upper);
-        if (isCal) {
+        if (isCal && !hasPhoto) {
         const tg = new THREE.Group();
         tg.position.set(b.cx, 0, b.cy);
         tg.rotation.y = Math.atan2(-dy, dx);
