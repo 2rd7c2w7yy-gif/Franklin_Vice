@@ -5,6 +5,13 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: #0b0b14;
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #gl, #game {

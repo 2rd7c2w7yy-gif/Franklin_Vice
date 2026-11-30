@@ -40,6 +40,7 @@ Es ist eine statische Web-App ohne Build-Schritt und ohne Abhängigkeiten:
 | `R` | Nach WASTED / BUSTED neu starten |
 | `Enter` | Spiel starten (alternativ beliebige Bewegungs-Taste) |
 | URL-Parameter `?mode=2d` | erzwingt 2D-Modus (z. B. bei WebGL-Problemen) |
+- **Mobile/Querformat**: `viewport-fit=cover` + kein Scroll/Zoom; im **Querformat wechselt das Spiel automatisch in den Vollbildmodus** (Fullscreen-API beim Tap/Drehen; zusätzlich ⛶-Button im HUD); Canvas passt sich bei `resize`/`orientationchange`/`visualViewport` an die Bildschirmgröße an und der Basis-Zoom skaliert mit der kleinsten Seite (0,5–1×); Touch-Hold = schießen; Tap startet das Spiel |
 | **Handy neigen/kippen** (DeviceOrientation, Portrait ≈ 45° gehalten) | vor/zurück kippen = bewegen (3D: vorwärts/rückwärts, 2D: analoge Richtung), links/rechts kippen = drehen/lenken; iOS fragt beim ersten Tippen nach der Bewegungs&Orientation-Freigabe; HUD zeigt unten rechts eine Neigungs-Anzeige (NEIGUNG) |
 | **PS5-/PS4-Controller** (Standard-Gamepad-API) | linker Stick = bewegen (3D: vor/zurück + 10°-drehen, 2D: Himmelsrichtung + Auto-Folgen), rechter Stick = Kamera drehen/schauen (3D), D-Pad = bewegen, ✕ (Cross) = E (Auto/Mission), □ (Square) = schießen, R2 = Handbremse, ○ (Circle) = R (Respawn), △ (Triangle) = 2D/3D, Options = Pause, PS-Taste = Tastenbox, L3 = Ego/Verfolger, L1/R1 = Gebäude drehen (Editor-Platzierung); beliebiger Knopf startet den Titel-Screen |
 

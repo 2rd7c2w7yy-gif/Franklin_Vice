@@ -36,7 +36,9 @@ const Game = {
     this.canvas = document.getElementById('game');
     this.ctx = this.canvas.getContext('2d');
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', () => { this.resize(); this.tryFullscreen(); });
+    window.addEventListener('orientationchange', () => { setTimeout(() => { this.resize(); this.tryFullscreen(); }, 250); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
     window.addEventListener('blur', () => { this.keys = {}; this.mouse.down = false; this.orbiting = false; });
@@ -72,22 +74,16 @@ const Game = {
       SFX.init();
       SFX.ensure();
       if (e.button === 2) this.orbiting = true;
-      else if (e.button === 0) {
-        const mb = this.modeBtn;
-        const eb = this.editorBtn;
-        if (mb && e.clientX >= mb.x && e.clientX <= mb.x + mb.w && e.clientY >= mb.y && e.clientY <= mb.y + mb.h) {
-          this.setMode(this.mode === '3d' ? '2d' : '3d');
-        } else if (this.state === 'title' && eb && e.clientX >= eb.x && e.clientX <= eb.x + eb.w && e.clientY >= eb.y && e.clientY <= eb.y + eb.h) {
-          try { location.href = 'editor.html'; } catch (err) {}
-        } else {
-          this.mouse.down = true;
-          if (this.state === 'title') {
-            this.state = 'play';
-            this.toast('Willkommen in FRANKLIN! Finde den gelben Marker.');
-          }
-        }
-      }
+      else if (e.button === 0) this.tapStart(e.clientX, e.clientY, true);
     });
+    window.addEventListener('touchstart', (e) => {
+      try {
+        if (e.touches && e.touches[0]) this.tapStart(e.touches[0].clientX, e.touches[0].clientY, false);
+      } catch (err) {}
+    }, { passive: true });
+    window.addEventListener('touchstart', () => { this.touchShoot = true; }, { passive: true });
+    window.addEventListener('touchend', () => { this.touchShoot = false; });
+    window.addEventListener('touchcancel', () => { this.touchShoot = false; });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 2) this.orbiting = false;
       else if (e.button === 0) this.mouse.down = false;
@@ -322,6 +318,41 @@ const Game = {
     if (!this.mission && dist(p.x, p.y, this.marker.x, this.marker.y) < 40) this.startMission(this.marker.type);
   },
 
+  tryFullscreen() {
+    try {
+      if (window.innerWidth > window.innerHeight && !document.fullscreenElement && document.fullscreenEnabled) {
+        const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (e) {}
+  },
+
+  tapStart(x, y, isMouse) {
+    try { SFX.init(); SFX.ensure(); } catch (e) {}
+    this.tryFullscreen();
+    const mb = this.modeBtn, eb = this.editorBtn, fb = this.fsBtn;
+    if (fb && x >= fb.x && x <= fb.x + fb.w && y >= fb.y && y <= fb.y + fb.h) {
+      try {
+        if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }
+        else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+      } catch (e) {}
+      return;
+    }
+    if (mb && x >= mb.x && x <= mb.x + mb.w && y >= mb.y && y <= mb.y + mb.h) {
+      this.setMode(this.mode === '3d' ? '2d' : '3d');
+      return;
+    }
+    if (this.state === 'title' && eb && x >= eb.x && x <= eb.x + eb.w && y >= eb.y && y <= eb.y + eb.h) {
+      try { location.href = 'editor.html'; } catch (err) {}
+      return;
+    }
+    if (isMouse) this.mouse.down = true;
+    if (this.state === 'title') {
+      this.state = 'play';
+      this.toast('Willkommen in FRANKLIN! Finde den gelben Marker.');
+    }
+  },
+
   pollTilt(dt) {
     const T = this.tilt;
     T.active = !!(T.ok && (performance.now() - T.t < 700));
@@ -510,7 +541,7 @@ const Game = {
       }
     }
 
-    if ((this.keys.KeyF || this.mouse.down) && p.fireCd <= 0) this.playerShoot();
+    if ((this.keys.KeyF || this.mouse.down || this.touchShoot) && p.fireCd <= 0) this.playerShoot();
 
     for (const car of this.cars) {
       if (car.dead) continue;
@@ -717,7 +748,8 @@ const Game = {
     this.shake = Math.max(0, this.shake - dt * 30);
 
     const pe = p.inCar || p;
-    const targetZoom = p.inCar ? 1 - clamp(p.inCar.speedAbs() / 2200, 0, 0.32) : 1;
+    const baseZoom = clamp(Math.min(this.vw, this.vh) / 1100, 0.5, 1);
+    const targetZoom = (p.inCar ? 1 - clamp(p.inCar.speedAbs() / 2200, 0, 0.32) : 1) * baseZoom;
     this.cam.zoom = lerp(this.cam.zoom, targetZoom, 1 - Math.pow(0.001, dt));
     const z = this.cam.zoom;
     const vw = this.vw / z, vh = this.vh / z;
@@ -1375,6 +1407,16 @@ const Game = {
     {
       const mb = { x: vw - 116, y: 272, w: 100, h: 26 };
       this.modeBtn = mb;
+      const fb = { x: vw - 152, y: 272, w: 30, h: 26 };
+      this.fsBtn = fb;
+      g.fillStyle = 'rgba(0,0,0,0.45)';
+      g.fillRect(fb.x, fb.y, fb.w, fb.h);
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.strokeRect(fb.x, fb.y, fb.w, fb.h);
+      g.fillStyle = '#fff';
+      g.font = '14px Verdana, sans-serif';
+      g.textAlign = 'center';
+      g.fillText('⛶', fb.x + fb.w / 2, fb.y + 18);
       g.fillStyle = 'rgba(0,0,0,0.45)';
       g.fillRect(mb.x, mb.y, mb.w, mb.h);
       g.strokeStyle = 'rgba(255,255,255,0.35)';
